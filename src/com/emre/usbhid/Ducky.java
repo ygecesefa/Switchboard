@@ -66,7 +66,7 @@ public class Ducky {
         for (String[] e : p) PAD_BTN.put(e[0], Integer.parseInt(e[1]));
     }
 
-    private static final Pattern TAG = Pattern.compile("^(?:satır|parça) (\\d+)");
+    private static final Pattern TAG = Pattern.compile("^(?:satır|parça|line|part) (\\d+)");
 
     private static int hat(boolean up, boolean down, boolean left, boolean right) {
         if (up && right) return 1;
@@ -100,7 +100,7 @@ public class Ducky {
                 switch (cmd) {
                     case "REM":
                     case "//":
-                        if (arg.startsWith("satır") || arg.startsWith("parça") || arg.startsWith("⏬")) label = arg.trim();
+                        if (arg.startsWith("satır") || arg.startsWith("parça") || arg.startsWith("line") || arg.startsWith("part") || arg.startsWith("⏬")) label = arg.trim();
                         Matcher m = TAG.matcher(arg.trim());
                         if (m.find()) tag = Integer.parseInt(m.group(1));
                         continue;
@@ -122,7 +122,7 @@ public class Ducky {
                         break;
                     case "REPEAT":
                     case "REPLAY": {
-                        if (last == null) throw new IllegalArgumentException("REPEAT'ten önce komut yok");
+                        if (last == null) throw new IllegalArgumentException(L.t("no command before REPEAT", "REPEAT'ten önce komut yok"));
                         int n = Integer.parseInt(arg.trim());
                         for (int r = 0; r < n; r++) {
                             Op c = last.copy();
@@ -146,12 +146,12 @@ public class Ducky {
                                 case "RIGHT": case "DRIGHT": r = true; continue;
                             }
                             Integer b = PAD_BTN.get(T);
-                            if (b == null) throw new IllegalArgumentException("bilinmeyen kumanda tuşu: " + t);
+                            if (b == null) throw new IllegalArgumentException(L.t("unknown controller button: ", "bilinmeyen kumanda tuşu: ") + t);
                             op.buttons |= b;
                         }
                         op.hat = hat(u, d, l, r);
                         if (op.buttons == 0 && op.hat == Hid.HAT_NONE)
-                            throw new IllegalArgumentException("PAD için tuş yazılmamış (ör. PAD A)");
+                            throw new IllegalArgumentException(L.t("PAD needs a button (e.g. PAD A)", "PAD için tuş yazılmamış (ör. PAD A)"));
                         prog.usesPad = true;
                         break;
                     }
@@ -173,20 +173,20 @@ public class Ducky {
                             if (t.length() == 1) {
                                 char c = t.charAt(0);
                                 KeyMap.Stroke st = map.get(Character.isLetter(c) ? Character.toLowerCase(c) : c);
-                                if (st == null) throw new IllegalArgumentException("bu düzende olmayan tuş: " + t);
+                                if (st == null) throw new IllegalArgumentException(L.t("key not in this layout: ", "bu düzende olmayan tuş: ") + t);
                                 op.mod |= st.mod;
                                 setKey(op, st.key, t);
                                 continue;
                             }
-                            throw new IllegalArgumentException("bilinmeyen komut/tuş: " + t);
+                            throw new IllegalArgumentException(L.t("unknown command/key: ", "bilinmeyen komut/tuş: ") + t);
                         }
                     }
                 }
             } catch (NumberFormatException e) {
-                prog.errors.add("Satır " + ln + ": sayı bekleniyordu → " + raw.trim());
+                prog.errors.add(L.t("Line ", "Satır ") + ln + L.t(": number expected → ", ": sayı bekleniyordu → ") + raw.trim());
                 continue;
             } catch (IllegalArgumentException e) {
-                prog.errors.add("Satır " + ln + ": " + e.getMessage());
+                prog.errors.add(L.t("Line ", "Satır ") + ln + ": " + e.getMessage());
                 continue;
             }
             op.label = label;
@@ -198,7 +198,7 @@ public class Ducky {
     }
 
     private static void setKey(Op op, int k, String t) {
-        if (op.key != 0) throw new IllegalArgumentException("aynı satırda birden fazla ana tuş: " + t);
+        if (op.key != 0) throw new IllegalArgumentException(L.t("more than one main key on the line: ", "aynı satırda birden fazla ana tuş: ") + t);
         op.key = k;
     }
 
@@ -253,9 +253,9 @@ public class Ducky {
             int max = s.maxLen > 0 ? s.maxLen : 32;
             List<String> lines = new ArrayList<>(java.util.Arrays.asList(t.split("\n", -1)));
             int n = lines.size();
-            sb.append("REM USB Klavye — Nintendo modu (").append(n).append(" satır)\n");
-            sb.append("REM Klavyeyi her satırda SEN açarsın. Uygulama: satırı yaz → OK (+ +) → bekle.\n");
-            sb.append("REM Bekleme sırasında alt satıra geç ve klavyeyi aç. Metin olduğu gibi yazılır.\n");
+            sb.append(L.t("REM Switchboard — Nintendo mode (", "REM Switchboard — Nintendo modu (")).append(n).append(L.t(" lines)\n", " satır)\n"));
+            sb.append(L.t("REM Flow: open keyboard → type the line → OK (+ +) → wait.\n", "REM Akış: klavyeyi aç → satırı yaz → OK (+ +) → bekle.\n"));
+            sb.append(L.t("REM Text is typed exactly as given.\n", "REM Metin olduğu gibi yazılır.\n"));
             String ok = s.tOk.trim();
             int pause = s.nLinePause;
             String tDown = s.tDown.trim(), tOpen = s.tOpen.trim();
@@ -272,38 +272,38 @@ public class Ducky {
                     while (prev >= 0 && lines.get(prev).isEmpty()) prev--;
                     int down = i - prev;
                     if (auto) {
-                        sb.append("REM otomatik: alt satır").append(down > 1 ? " ×" + down : "").append(" → satır ").append(i + 1).append('\n');
+                        sb.append(L.t("REM auto: next line", "REM otomatik: alt satır")).append(down > 1 ? " ×" + down : "").append(L.t(" → line ", " → satır ")).append(i + 1).append('\n');
                         sb.append("DELAY ").append(pause).append('\n');
                         if (!tDown.isEmpty()) for (int d = 0; d < down; d++) sb.append(tDown).append('\n');
                         sb.append(tOpen).append('\n');
                     } else {
-                        sb.append("REM ⏬ ALT SATIRA GEÇ").append(down > 1 ? " (" + down + " satır aşağı, arada boş satır)" : "")
-                          .append(" ve klavyeyi aç → satır ").append(i + 1).append('\n');
+                        sb.append(L.t("REM ⏬ MOVE TO NEXT LINE", "REM ⏬ ALT SATIRA GEÇ")).append(down > 1 ? L.t(" (" + down + " lines down, blank lines between)", " (" + down + " satır aşağı, arada boş satır)") : "")
+                          .append(L.t(" and open the keyboard → line ", " ve klavyeyi aç → satır ")).append(i + 1).append('\n');
                         sb.append("DELAY ").append(pause).append('\n');
                     }
                 }
-                if (firstTyped && auto) sb.append("REM ilk satır: klavyeyi otomatik aç\n").append(tOpen).append('\n');
+                if (firstTyped && auto) sb.append(L.t("REM first line: open the keyboard automatically\n", "REM ilk satır: klavyeyi otomatik aç\n")).append(tOpen).append('\n');
                 firstTyped = false;
                 List<String> parts = chunks(line, max);
-                sb.append("REM satır ").append(i + 1).append('/').append(n)
-                  .append(parts.size() > 1 ? " (" + parts.size() + " parça)" : "").append('\n');
+                sb.append(L.t("REM line ", "REM satır ")).append(i + 1).append('/').append(n)
+                  .append(parts.size() > 1 ? " (" + parts.size() + L.t(" parts)", " parça)") : "").append('\n');
                 for (int j = 0; j < parts.size(); j++) {
                     boolean lastPart = j == parts.size() - 1;
                     sb.append("STRING ").append(parts.get(j)).append('\n');
                     if (!ok.isEmpty()) sb.append(ok).append('\n');
                     if (!lastPart) {
                         if (auto) {
-                            sb.append("REM otomatik: aynı satır, klavyeyi aç (satır ").append(i + 1).append(", parça ").append(j + 2).append(")\n");
+                            sb.append(L.t("REM auto: same line, open keyboard (line ", "REM otomatik: aynı satır, klavyeyi aç (satır ")).append(i + 1).append(L.t(", part ", ", parça ")).append(j + 2).append(")\n");
                             sb.append("DELAY ").append(pause).append('\n').append(tOpen).append('\n');
                         } else {
-                            sb.append("REM ⏬ AYNI SATIR: sadece klavyeyi tekrar aç (satır ").append(i + 1)
-                              .append(", parça ").append(j + 2).append('/').append(parts.size()).append(")\n");
+                            sb.append(L.t("REM ⏬ SAME LINE: just reopen the keyboard (line ", "REM ⏬ AYNI SATIR: sadece klavyeyi tekrar aç (satır ")).append(i + 1)
+                              .append(L.t(", part ", ", parça ")).append(j + 2).append('/').append(parts.size()).append(")\n");
                             sb.append("DELAY ").append(pause).append('\n');
                         }
                     }
                 }
             }
-            if (!fin.isEmpty()) sb.append("REM bitiş\nDELAY 500\n").append(fin).append('\n');
+            if (!fin.isEmpty()) sb.append(L.t("REM finish\nDELAY 500\n", "REM bitiş\nDELAY 500\n")).append(fin).append('\n');
             return sb.toString();
         }
 
@@ -312,18 +312,18 @@ public class Ducky {
         String[] lines = t.split("\n", -1);
         int from = Math.max(1, Math.min(s.startLine, lines.length));
         int n = lines.length;
-        sb.append("REM USB Klavye — metinden üretildi (").append(n).append(" satır")
-          .append(max > 0 ? ", en fazla " + max + " karakter" : "").append(")\n");
+        sb.append(L.t("REM Switchboard — generated from text (", "REM Switchboard — metinden üretildi (")).append(n).append(L.t(" lines", " satır"))
+          .append(max > 0 ? L.t(", max " + max + " characters", ", en fazla " + max + " karakter") : "").append(")\n");
         for (int i = from - 1; i < n; i++) {
             String line = lines[i];
             if (s.trim) line = line.replaceFirst("^[ \\t]+", "");
             boolean lastLine = i == n - 1;
-            sb.append("REM satır ").append(i + 1).append('/').append(n).append('\n');
+            sb.append(L.t("REM line ", "REM satır ")).append(i + 1).append('/').append(n).append('\n');
             if (!line.isEmpty()) sb.append("STRING ").append(line).append('\n');
             if (s.enterAfterLine && !lastLine) sb.append("ENTER\n");
             if (s.lineDelay > 0 && !lastLine) sb.append("DELAY ").append(s.lineDelay).append('\n');
         }
-        if (!fin.isEmpty()) sb.append("REM bitiş\nDELAY 500\n").append(fin).append('\n');
+        if (!fin.isEmpty()) sb.append(L.t("REM finish\nDELAY 500\n", "REM bitiş\nDELAY 500\n")).append(fin).append('\n');
         return sb.toString();
     }
 }

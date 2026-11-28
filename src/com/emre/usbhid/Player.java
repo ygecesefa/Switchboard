@@ -19,6 +19,8 @@ public class Player {
     private final KeyMap map;
     private final Listener L;
 
+    private static String t(String en, String trk) { return com.emre.usbhid.L.t(en, trk); }
+
     public Player(Settings s, Listener l) {
         this.s = s;
         this.map = s.keyMap();
@@ -73,7 +75,7 @@ public class Player {
         String lastCue = null;
         try {
             for (int c = countdown; c > 0 && !stop; c--) {
-                L.status("Başlıyor: " + c + " …", false);
+                L.status(t("Starting: ", "Başlıyor: ") + c + " …", false);
                 Thread.sleep(1000);
             }
             int total = p.ops.size();
@@ -82,8 +84,8 @@ public class Player {
                 if (stop) break;
                 cur = p.ops.get(i);
                 if (cur.label != null && cur.label.startsWith("⏬") && !cur.label.equals(lastCue)) { lastCue = cur.label; L.cue(); }
-                String where = cur.label != null ? cur.label : "komut " + (i + 1) + "/" + total;
-                L.status((paused ? "Duraklatıldı · " : "Oynatılıyor · ") + where, false);
+                String where = cur.label != null ? cur.label : t("command ", "komut ") + (i + 1) + "/" + total;
+                L.status((paused ? t("Paused · ", "Duraklatıldı · ") : t("Playing · ", "Oynatılıyor · ")) + where, false);
                 switch (cur.type) {
                     case Ducky.T_TEXT: {
                         String t = cur.text;
@@ -129,18 +131,18 @@ public class Player {
                 if (defDelay > 0 && cur.type != Ducky.T_DEFDELAY) sleep(defDelay);
             }
             if (stop) {
-                L.status("Durduruldu" + (cur != null && cur.label != null ? " · " + cur.label : ""), true);
+                L.status(t("Stopped", "Durduruldu") + (cur != null && cur.label != null ? " · " + cur.label : ""), true);
                 L.finished(false, cur == null ? 0 : cur.tag, cur == null ? 0 : cur.line);
             } else {
-                L.status("Bitti ✔ " + keys + " tuş"
-                        + (skipped > 0 ? " · " + skipped + " karakter bu düzende yok, atlandı" : ""), skipped > 0);
+                L.status(t("Done ✔ ", "Bitti ✔ ") + keys + t(" keys", " tuş")
+                        + (skipped > 0 ? " · " + skipped + t(" characters not in this layout, skipped", " karakter bu düzende yok, atlandı") : ""), skipped > 0);
                 L.finished(true, 0, 0);
             }
         } catch (InterruptedException e) {
-            L.status("Kesildi.", true);
+            L.status(t("Interrupted.", "Kesildi."), true);
             L.finished(false, cur == null ? 0 : cur.tag, cur == null ? 0 : cur.line);
         } catch (IOException e) {
-            L.status("Hata" + (cur != null ? " (script satırı " + cur.line + ")" : "") + ": " + e.getMessage(), true);
+            L.status(t("Error", "Hata") + (cur != null ? t(" (script line ", " (script satırı ") + cur.line + ")" : "") + ": " + e.getMessage(), true);
             L.finished(false, cur == null ? 0 : cur.tag, cur == null ? 0 : cur.line);
         } finally {
             try { hid.release(); } catch (IOException ignored) {}

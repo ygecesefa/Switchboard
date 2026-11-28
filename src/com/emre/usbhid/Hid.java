@@ -65,19 +65,19 @@ public class Hid {
     private static String setupScript(Settings s) {
         if (!s.nintendo) {
             return COMMON + String.join("\n",
-                "if [ ! -d $G ]; then echo \"HATA: $G yok (çekirdek ConfigFS gadget desteklemiyor)\"; false; else",
+                "if [ ! -d $G ]; then echo \"" + L.t("ERROR: $G missing (kernel lacks ConfigFS gadget support)", "HATA: $G yok (çekirdek ConfigFS gadget desteklemiyor)") + "\"; false; else",
                 "echo \"config: $C  UDC: $U\"",
                 "echo '' > $G/UDC 2>/dev/null; sleep 1",
                 "rm -f $C/hid.gs1 $C/hid.pad 2>/dev/null; rmdir $G/functions/hid.pad 2>/dev/null; rmdir $G/functions/hid.gs1 2>/dev/null",
-                "mkfn hid.gs1 1 1 8 '" + oct(KBD_DESC) + "' && ln -s $G/functions/hid.gs1 $C/hid.gs1 || echo 'HATA: hid fonksiyonu oluşturulamadı (CONFIG_USB_CONFIGFS_F_HID yok olabilir)'",
-                "echo \"$U\" > $G/UDC || echo 'HATA: UDC bağlanamadı'",
+                "mkfn hid.gs1 1 1 8 '" + oct(KBD_DESC) + "' && ln -s $G/functions/hid.gs1 $C/hid.gs1 || echo '" + L.t("ERROR: could not create HID function (CONFIG_USB_CONFIGFS_F_HID may be missing)", "HATA: hid fonksiyonu oluşturulamadı (CONFIG_USB_CONFIGFS_F_HID yok olabilir)") + "'",
+                "echo \"$U\" > $G/UDC || echo '" + L.t("ERROR: could not bind UDC", "HATA: UDC bağlanamadı") + "'",
                 "sleep 1; mk 0; ls -l " + KBD,
                 "fi");
         }
         String vid = s.vid.trim(), pid = s.pid.trim();
         return COMMON + String.join("\n",
             "S=" + SAVED,
-            "if [ ! -d $G ]; then echo \"HATA: $G yok\"; false; else",
+            "if [ ! -d $G ]; then echo \"" + L.t("ERROR: $G missing", "HATA: $G yok") + "\"; false; else",
             "echo \"config: $C  UDC: $U\"",
             // ilk seferde orijinal USB ayarlarını kaydet (geri dönmek için)
             "if [ ! -f $S ]; then { echo \"VID $(cat $G/idVendor)\"; echo \"PID $(cat $G/idProduct)\";" +
@@ -91,10 +91,10 @@ public class Hid {
             "echo " + vid + " > $G/idVendor; echo " + pid + " > $G/idProduct",
             "echo 0 > $G/bDeviceClass; echo 0 > $G/bDeviceSubClass; echo 0 > $G/bDeviceProtocol",
             // önce klavye (hidg0), sonra kumanda (hidg1); bağlarken kumanda önce (arayüz 0)
-            "mkfn hid.gs1 1 1 8 '" + oct(KBD_DESC) + "' || echo 'HATA: klavye fonksiyonu'",
-            "mkfn hid.pad 0 0 64 '" + oct(PAD_DESC) + "' || echo 'HATA: kumanda fonksiyonu'",
+            "mkfn hid.gs1 1 1 8 '" + oct(KBD_DESC) + "' || echo '" + L.t("ERROR: keyboard function", "HATA: klavye fonksiyonu") + "'",
+            "mkfn hid.pad 0 0 64 '" + oct(PAD_DESC) + "' || echo '" + L.t("ERROR: controller function", "HATA: kumanda fonksiyonu") + "'",
             "ln -s $G/functions/hid.pad $C/hid.pad; ln -s $G/functions/hid.gs1 $C/hid.gs1",
-            "echo \"$U\" > $G/UDC || echo 'HATA: UDC bağlanamadı'",
+            "echo \"$U\" > $G/UDC || echo '" + L.t("ERROR: could not bind UDC", "HATA: UDC bağlanamadı") + "'",
             "sleep 1; mk 0; mk 1",
             "echo \"VID/PID: $(cat $G/idVendor)/$(cat $G/idProduct)\"; ls $C",
             "fi");
@@ -115,7 +115,7 @@ public class Hid {
             "  rm -f $S",
             "fi",
             "echo \"$U\" > $G/UDC",
-            "echo 'Normal USB moduna dönüldü.'");
+            "echo '" + L.t("Back to normal USB mode.", "Normal USB moduna dönüldü.") + "'");
     }
 
     public synchronized RootShell.Result checkRoot() throws IOException { return sh.run("id", 20000); }
@@ -131,7 +131,7 @@ public class Hid {
     public synchronized RootShell.Result setup(Settings s) throws IOException {
         closeFds();
         RootShell.Result id = checkRoot();
-        if (!id.out.contains("uid=0")) throw new IOException("root alınamadı: " + id.out);
+        if (!id.out.contains("uid=0")) throw new IOException(L.t("could not get root: ", "root alınamadı: ") + id.out);
         return sh.run(setupScript(s), 40000);
     }
 
@@ -143,14 +143,14 @@ public class Hid {
     private void openKbd() throws IOException {
         if (kbdOpen && sh.isAlive()) return;
         RootShell.Result r = sh.run("exec 3>" + KBD, 5000);
-        if (!r.ok()) throw new IOException(KBD + " açılamadı: " + r.out);
+        if (!r.ok()) throw new IOException(KBD + L.t(" could not be opened: ", " açılamadı: ") + r.out);
         kbdOpen = true;
     }
 
     private void openPad() throws IOException {
         if (padOpen && sh.isAlive()) return;
         RootShell.Result r = sh.run("exec 4>" + PAD, 5000);
-        if (!r.ok()) throw new IOException(PAD + " açılamadı (Nintendo modunda 'HID Kur' yaptın mı?): " + r.out);
+        if (!r.ok()) throw new IOException(PAD + L.t(" could not be opened (did you run 'Set up HID' in Nintendo mode?): ", " açılamadı (Nintendo modunda 'HID Kur' yaptın mı?): ") + r.out);
         padOpen = true;
     }
 
@@ -197,8 +197,8 @@ public class Hid {
         }
         if (!r.ok()) {
             kbdOpen = padOpen = false;
-            throw new IOException("yazma hatası: " + (r.out.isEmpty() ? "kod " + r.code : r.out)
-                    + "\nUSB kablosu takılı mı? Gerekirse Ayarlar > HID Kur.");
+            throw new IOException(L.t("write error: ", "yazma hatası: ") + (r.out.isEmpty() ? L.t("code ", "kod ") + r.code : r.out)
+                    + L.t("\nIs the USB cable connected? If needed: Settings > Set up HID.", "\nUSB kablosu takılı mı? Gerekirse Ayarlar > HID Kur."));
         }
     }
 

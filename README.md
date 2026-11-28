@@ -1,4 +1,6 @@
-# ⌨️ USB Klavye
+<p align="center"><img src="icon.png" width="160" alt="Switchboard icon"></p>
+
+# ⌨️ Switchboard
 
 **An Android app that turns your phone into a virtual USB keyboard — and, when needed, a Nintendo Switch controller — for any device you plug it into.**
 
@@ -27,6 +29,7 @@ No drivers needed: the phone shows up as a standard **USB HID boot keyboard** th
 
 ### 1. Clean main screen
 - Large text area with **▶ Play · ⏸ Pause · ■ Stop** on one screen.
+- **🎮 Switch ⇄ 💻 PC toggle** right on the main screen (Switch by default): Switch mode types in pieces of up to 32 characters with the controller flow; PC mode is a plain USB keyboard with no length limit.
 - One-tap switch between **Text** and **Ducky** modes.
 - Quick buttons: **Paste · Clear · File · → Ducky**.
 - HID status chip — tap it to set up the gadget.
@@ -34,9 +37,11 @@ No drivers needed: the phone shows up as a standard **USB HID boot keyboard** th
 - **Resume where you left off:** if you stop, the app remembers the line; “↺ restart” resets it.
 - Keeps the screen on while typing.
 - All settings live behind the ⚙ gear icon, so the main screen stays simple.
+- Light theme inspired by the Switch 2 home menu: white rounded cards and a round icon dock.
+- **English by default, Turkish available** (Settings → Language / Dil).
 
 ### 2. Getting text in
-- **Open .txt / .lua files directly** (File button, “Open with” or “Share → USB Klavye”).
+- **Open .txt / .lua files directly** (File button, “Open with” or “Share → Switchboard”).
 - Accepts **shared text** from other apps.
 - Automatic check after loading: **line count, total characters, longest line**. Lines over 32 characters or hidden/unusual characters are flagged with ⚠ and the first offending line.
 - Invisible characters (BOM, zero-width space), Windows line endings, smart quotes and long dashes are cleaned up automatically.
@@ -87,14 +92,14 @@ No drivers needed: the phone shows up as a standard **USB HID boot keyboard** th
 
 ## 📲 Installation
 
-1. Download the latest `UsbKlavye.apk` from the [Releases](../../releases) page and install it.
+1. Download the latest `Switchboard.apk` from the [Releases](../../releases) page and install it.
 2. Open the app and grant root access.
 3. Connect the phone to the target device with a USB cable.
-4. Settings ⚙ → **HID Kur** (Set up HID), or just press ▶ PLAY.
+4. Press ▶ PLAY — the USB HID gadget is set up automatically (or Settings ⚙ → **Set up HID**). For a PC, flip the main-screen toggle to **💻 PC**.
 
-**For Switch 2 / Switch 1:** Settings ⚙ → 🎮 Nintendo → enable **Nintendo mode** → **HID Kur**. On the console, go to where the text should be entered, leave the cursor on the button that opens the keyboard, and press ▶ PLAY.
+**For Switch 2 / Switch 1:** keep the main-screen toggle on **🎮 Switch · 32** (default). On the console, go to where the text should be entered, leave the cursor on the button that opens the keyboard, and press ▶ PLAY.
 
-The APK is signed with a debug key. The app's interface is currently in Turkish.
+The APK is signed with a debug key. The interface is in English by default; Turkish can be selected under Settings → Language / Dil.
 
 ## ✅ Requirements
 - **Root** (su).
@@ -105,7 +110,7 @@ The APK is signed with a debug key. The app's interface is currently in Turkish.
 ## 🛠️ Building (no Gradle)
 Requires the Android SDK (build-tools 36, platform 36) and a JDK:
 ```sh
-./build.sh      # output: ../UsbKlavye.apk
+./build.sh      # output: ../Switchboard.apk
 ```
 `build.sh` runs `aapt2` → `javac` → `d8` → `zipalign` → `apksigner`, and creates `debug.keystore` if it doesn't exist.
 

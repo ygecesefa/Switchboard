@@ -6,9 +6,12 @@ import android.content.SharedPreferences;
 /** Tüm ayarlar tek yerde (SharedPreferences). */
 public class Settings {
     // Profiller: tuşArasıMin, tuşArasıMax, tutMin, tutMax, kelime, satır, mola%, molaMin, molaMax
-    public static final String[] PROFILE_NAMES = {
-            "Switch (eski script: 32 ms)", "Çok yavaş (dikkatli yazan)", "Yavaş", "Normal insan",
-            "Hızlı yazan", "Özel (elle ayarla)"};
+    public static String[] profileNames() {
+        return L.tr ? new String[]{"Switch (eski script: 32 ms)", "Çok yavaş (dikkatli yazan)", "Yavaş", "Normal insan",
+                "Hızlı yazan", "Özel (elle ayarla)"}
+                : new String[]{"Switch (old script: 32 ms)", "Very slow (careful typist)", "Slow", "Normal human",
+                "Fast typist", "Custom (set manually)"};
+    }
     public static final int[][] PROFILES = {
             {30, 36, 30, 36, 0, 0, 0, 0, 0},
             {250, 600, 70, 150, 450, 1500, 6, 1000, 3000},
@@ -16,21 +19,22 @@ public class Settings {
             {80, 220, 40, 100, 160, 600, 2, 400, 1200},
             {40, 110, 25, 60, 60, 300, 0, 0, 0},
     };
-    public static final String[] FINISH_NAMES = {"Hiçbir şey", "Enter", "Numpad Enter", "Ctrl+Enter", "Tab + Enter"};
+    public static String[] finishNames() { return new String[]{L.t("Nothing", "Hiçbir şey"), "Enter", "Numpad Enter", "Ctrl+Enter", "Tab + Enter"}; }
     public static final String[] FINISH_DUCKY = {"", "ENTER", "KP_ENTER", "CTRL ENTER", "TAB\nENTER"};
 
     // Genel
-    public int layout = 0;          // 0 = Türkçe Q, 1 = US
+    public boolean langTr = false;  // arayüz dili: false = English (varsayılan), true = Türkçe
+    public int layout = 1;          // 0 = Türkçe Q, 1 = US (varsayılan)
     public int profile = 3;
     public int charMin, charMax, holdMin, holdMax, wordPause, lineDelay, pauseChance, pauseMin, pauseMax;
     public int startDelay = 5;
     public int startLine = 1;
     public boolean enterAfterLine = true, trim = false, ascii = false;
-    public int maxLen = 0;
+    public int maxLen = 32;
     public int finish = 0;
 
     // Nintendo
-    public boolean nintendo = false;
+    public boolean nintendo = true;   // ana ekrandaki Switch düğmesi: varsayılan açık
     public boolean nIsolate = true;     // diğer USB fonksiyonlarını (ADB/MTP) geçici kapat
     public String vid = "0x0f0d", pid = "0x0092";
     public int nPreamble = 5, nPreambleGap = 550;
@@ -44,13 +48,13 @@ public class Settings {
     public int nEnterGap = 200, nPreA = 750;
 
     // Nintendo: klavyeyi her satırda kullanıcı açar; uygulama yazar, OK der, bekler.
-    public static final String DEF_OK = "REM onay: + iki kez\nDELAY 150\nPAD PLUS\nDELAY 300\nPAD PLUS";
+    public static final String DEF_OK = "REM confirm: press + twice\nDELAY 150\nPAD PLUS\nDELAY 300\nPAD PLUS";
     public String tOk = DEF_OK;
     public int nLinePause = 3000;       // OK'den sonra kullanıcı alt satıra geçip klavyeyi açsın (ms)
     // Otomatik geçiş (boşsa elle): OK sonrası kumanda ile Line down + Keyboard +
     public String tDown = "", tOpen = DEF_OPEN;
     public boolean nAutoOpen = true;  // OK sonrası A ile Keyboard +'ı otomatik aç
-    public static final String DEF_OPEN = "REM klavye kapanınca seçim Keyboard + üstünde kalır → A\nDELAY 500\nPAD A\nDELAY 1000";
+    public static final String DEF_OPEN = "REM after closing, the cursor stays on Keyboard + → A\nDELAY 500\nPAD A\nDELAY 1000";
 
     // Ana ekran
     public boolean duckyMode = false;
@@ -63,7 +67,9 @@ public class Settings {
     public static Settings load(Context c) {
         SharedPreferences p = prefs(c);
         Settings s = new Settings();
-        s.layout = p.getInt("layout", 0);
+        s.langTr = p.getBoolean("langTr", false);
+        L.tr = s.langTr;
+        s.layout = p.getInt("layout", 1);
         s.profile = p.getInt("profile2", 3);
         int[] d = PROFILES[s.profile < PROFILES.length ? s.profile : 3];
         s.charMin = p.getInt("charMin", d[0]);
@@ -80,9 +86,9 @@ public class Settings {
         s.enterAfterLine = p.getBoolean("enter", true);
         s.trim = p.getBoolean("trim", false);
         s.ascii = p.getBoolean("ascii", false);
-        s.maxLen = p.getInt("maxLen", 0);
+        s.maxLen = p.getInt("maxLen", 32);
         s.finish = p.getInt("finish", 0);
-        s.nintendo = p.getBoolean("nintendo", false);
+        s.nintendo = p.getBoolean("nintendo", true);
         s.nIsolate = p.getBoolean("nIsolate", true);
         s.vid = p.getString("vid", "0x0f0d");
         s.pid = p.getString("pid", "0x0092");
@@ -113,7 +119,7 @@ public class Settings {
 
     public void save(Context c) {
         prefs(c).edit()
-                .putInt("layout", layout).putInt("profile2", profile)
+                .putBoolean("langTr", langTr).putInt("layout", layout).putInt("profile2", profile)
                 .putInt("charMin", charMin).putInt("charMax", charMax)
                 .putInt("holdMin", holdMin).putInt("holdMax", holdMax)
                 .putInt("wordPause", wordPause).putInt("lineDelay2", lineDelay)

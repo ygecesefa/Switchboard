@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private RadioGroup rg;
     private RadioButton rbText, rbDucky;
     private TextView hidChip, status, current;
-    private Button btnPlay, btnPause, btnStop, btnFromStart, btnClean;
+    private Button btnPlay, btnPause, btnStop, btnFromStart;
     private boolean applyingMode;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         s = Settings.load(this);
+        builtTr = L.tr;
         buildUi();
         handleShare(getIntent());
     }
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (!busy) {
             s = Settings.load(this); // ayarlar ekranından dönünce tazele
+            if (builtTr != L.tr) { recreate(); return; } // dil değişti
             applyModeUi();
         }
         refreshHidChip();
@@ -95,7 +97,7 @@ public class MainActivity extends Activity {
             Uri st = i.getParcelableExtra(Intent.EXTRA_STREAM);
             if (st != null) { loadUri(st); return; }
             CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            if (t != null) setLoaded(t.toString(), "Paylaşılan metin");
+            if (t != null) setLoaded(t.toString(), L.t("Shared text", "Paylaşılan metin"));
         }
     }
 
@@ -121,11 +123,11 @@ public class MainActivity extends Activity {
                 if (ch < 32 || ch > 126) { odd++; if (oddL == 0) oddL = k + 1; }
             }
         }
-        StringBuilder m = new StringBuilder(what).append(": ").append(ls.length).append(" satır, ")
-                .append(t.replace("\n", "").length()).append(" karakter, en uzun ").append(max);
+        StringBuilder m = new StringBuilder(what).append(": ").append(ls.length).append(L.t(" lines, ", " satır, "))
+                .append(t.replace("\n", "").length()).append(L.t(" characters, longest ", " karakter, en uzun ")).append(max);
         boolean bad = false;
-        if (s.nintendo && longN > 0) { m.append(" · ⚠ ").append(longN).append(" satır ").append(lim).append("'den uzun (ilki ").append(longL).append(")"); bad = true; }
-        if (s.nintendo && odd > 0) { m.append(" · ⚠ ").append(odd).append(" garip karakter (ilki satır ").append(oddL).append(")"); bad = true; }
+        if (s.nintendo && longN > 0) { m.append(" · ⚠ ").append(longN).append(L.t(" lines over " + lim + " (first: ", " satır " + lim + "'den uzun (ilki ")).append(longL).append(")"); bad = true; }
+        if (s.nintendo && odd > 0) { m.append(" · ⚠ ").append(odd).append(L.t(" unusual characters (first on line ", " garip karakter (ilki satır ")).append(oddL).append(")"); bad = true; }
         if (!bad) m.append(" ✔");
         setStatus(m.toString(), bad);
     }
@@ -138,11 +140,11 @@ public class MainActivity extends Activity {
             int n;
             while ((n = r.read(buf)) > 0) {
                 sb.append(buf, 0, n);
-                if (sb.length() > 2_000_000) throw new IOException("dosya çok büyük");
+                if (sb.length() > 2_000_000) throw new IOException(L.t("file too large", "dosya çok büyük"));
             }
-            setLoaded(sb.toString(), "Dosya");
+            setLoaded(sb.toString(), L.t("File", "Dosya"));
         } catch (Exception e) {
-            setStatus("Dosya okunamadı: " + e.getMessage(), true);
+            setStatus(L.t("Could not read file: ", "Dosya okunamadı: ") + e.getMessage(), true);
         }
     }
 
@@ -164,38 +166,170 @@ public class MainActivity extends Activity {
         return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
     }
 
+    private View cleanItem;
+    private boolean builtTr;
+    private android.widget.Switch swMode;
+
+    private void showMode() {
+        applyingMode = true;
+        swMode.setChecked(s.nintendo);
+        applyingMode = false;
+        swMode.setText(s.nintendo ? L.t("🎮 Switch · 32", "🎮 Switch · 32") : "💻 PC");
+    }
+
+    /** Switch (32 sınırı, kumanda) ⇄ PC (sınırsız, normal klavye). */
+    private void setDeviceMode(boolean nin) {
+        if (busy) { showMode(); setStatus(L.t("Can't change mode while playing.", "Oynatma sürerken mod değiştirilemez."), true); return; }
+        if (nin == s.nintendo) return;
+        storeBox();
+        s.nintendo = nin;
+        s.maxLen = nin ? 32 : 0;
+        s.save(this);
+        showMode();
+        setStatus(nin ? L.t("Switch mode: lines are typed in pieces of up to 32 characters.", "Switch modu: satırlar en fazla 32 karakterlik parçalarla yazılır.")
+                : L.t("PC mode: normal USB keyboard, no 32-character limit.", "PC modu: normal USB klavye, 32 karakter sınırı yok."), false);
+        new Thread(() -> {
+            // Switch'ten çıkınca telefonun orijinal USB ayarlarını geri yükle; ▶ OYNAT gerekeni yeniden kurar.
+            if (!nin) { try { Hid.get().teardown(); } catch (IOException ignored) {} }
+            ui.post(this::refreshHidChip);
+        }).start();
+    }
+
+    private RadioButton segment(String t) {
+        RadioButton r = new RadioButton(this);
+        r.setText(t);
+        r.setId(View.generateViewId());
+        r.setButtonDrawable(null);
+        r.setGravity(Gravity.CENTER);
+        r.setTextSize(14);
+        r.setTypeface(null, Typeface.BOLD);
+        r.setPadding(dp(20), dp(8), dp(20), dp(8));
+        android.graphics.drawable.StateListDrawable st = new android.graphics.drawable.StateListDrawable();
+        st.addState(new int[]{android.R.attr.state_checked}, Ui.rect(Ui.INK, dp(20)));
+        st.addState(new int[]{}, Ui.rect(Color.TRANSPARENT, dp(20)));
+        r.setBackground(st);
+        r.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Color.WHITE, Ui.INK2}));
+        return r;
+    }
+
+    /** Switch 2 menüsündeki gibi: yuvarlak simge + altında küçük yazı. */
+    private View dockItem(String icon, String label, View.OnClickListener c) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER_HORIZONTAL);
+        Button b = new Button(this);
+        b.setText(icon);
+        b.setTextSize(19);
+        b.setTextColor(Ui.INK);
+        b.setPadding(0, 0, 0, 0);
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+        b.setOnClickListener(c);
+        Ui.circle(b, Ui.SOFT);
+        b.setElevation(0);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(48), dp(48));
+        l.addView(b, bl);
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(11);
+        t.setTextColor(Ui.INK2);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(4), 0, 0);
+        l.addView(t);
+        return l;
+    }
+
+    private void openSettings() {
+        if (busy) { setStatus(L.t("Settings can't be opened while playing.", "Oynatma sürerken ayarlar açılamaz."), true); return; }
+        storeBox();
+        s.save(this);
+        startActivity(new Intent(this, SettingsActivity.class));
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(10), dp(4), dp(10), dp(10));
+        root.setBackgroundColor(Ui.BG);
+        root.setPadding(dp(16), dp(12), dp(16), dp(10));
 
-        // Üst satır: mod seçimi + HID durumu
+        // Üst çubuk: logo · başlık · HID durumu · ayarlar
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        rg = new RadioGroup(this);
-        rg.setOrientation(RadioGroup.HORIZONTAL);
-        rbText = new RadioButton(this); rbText.setText("Metin"); rbText.setId(View.generateViewId());
-        rbDucky = new RadioButton(this); rbDucky.setText("Ducky"); rbDucky.setId(View.generateViewId());
-        rg.addView(rbText); rg.addView(rbDucky);
-        top.addView(rg, w(1));
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        logo.setBackground(Ui.oval(Color.WHITE));
+        logo.setClipToOutline(true);
+        logo.setElevation(dp(2));
+        top.addView(logo, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        TextView title = new TextView(this);
+        title.setText("Switchboard");
+        title.setTextSize(19);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setTextColor(Ui.INK);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setPadding(dp(12), 0, 0, 0);
+        top.addView(title, w(1));
         hidChip = new TextView(this);
         hidChip.setTextSize(13);
-        hidChip.setPadding(dp(10), dp(6), dp(4), dp(6));
+        hidChip.setTypeface(null, Typeface.BOLD);
+        hidChip.setPadding(dp(12), dp(8), dp(12), dp(8));
+        hidChip.setSingleLine(true);
+        hidChip.setBackground(Ui.rect(Ui.CARD, dp(18)));
+        hidChip.setElevation(Ui.dp(this, 1.5f));
         hidChip.setOnClickListener(v -> { if (!busy) new Thread(() -> doSetup()).start(); });
         top.addView(hidChip);
+        Button gear = new Button(this);
+        gear.setText("⚙");
+        gear.setTextSize(20);
+        gear.setTextColor(Ui.INK);
+        gear.setPadding(0, 0, 0, 0);
+        gear.setMinWidth(0); gear.setMinimumWidth(0); gear.setMinHeight(0); gear.setMinimumHeight(0);
+        Ui.circle(gear, Ui.CARD);
+        gear.setOnClickListener(v -> openSettings());
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(dp(42), dp(42));
+        gl.leftMargin = dp(10);
+        top.addView(gear, gl);
         root.addView(top);
 
-        // Araç satırı
-        LinearLayout tools = new LinearLayout(this);
-        tools.addView(smallBtn("Yapıştır", v -> paste()), w(1));
-        tools.addView(smallBtn("Sil", v -> box.setText("")), w(0.7f));
-        btnClean = smallBtn("⏎ Temizle", v -> cleanEnters());
-        tools.addView(btnClean, w(1.2f));
-        tools.addView(smallBtn("Dosya", v -> openFile()), w(1));
-        tools.addView(smallBtn("→ Ducky", v -> toDucky()), w(1));
-        root.addView(tools);
+        // Mod seçimi (segment)
+        rg = new RadioGroup(this);
+        rg.setOrientation(RadioGroup.HORIZONTAL);
+        rg.setBackground(Ui.rect(Color.parseColor("#DDDDE0"), dp(22)));
+        rg.setPadding(dp(4), dp(4), dp(4), dp(4));
+        rbText = segment(L.t("Text", "Metin"));
+        rbDucky = segment("Ducky");
+        rg.addView(rbText); rg.addView(rbDucky);
+        // Mod satırı: Metin/Ducky solda, Switch ⇄ PC düğmesi sağda
+        LinearLayout modes = new LinearLayout(this);
+        modes.setGravity(Gravity.CENTER_VERTICAL);
+        modes.addView(rg);
+        View sp = new View(this);
+        modes.addView(sp, new LinearLayout.LayoutParams(0, 0, 1f)); // boş View WRAP_CONTENT ile tüm yüksekliği kaplıyordu
+        swMode = new android.widget.Switch(this);
+        swMode.setTextSize(14);
+        swMode.setTypeface(null, Typeface.BOLD);
+        swMode.setTextColor(Ui.INK);
+        swMode.setSwitchPadding(dp(8));
+        swMode.setPadding(dp(14), dp(6), dp(10), dp(6));
+        swMode.setBackground(Ui.rect(Ui.CARD, dp(22)));
+        swMode.setElevation(Ui.dp(this, 1.5f));
+        swMode.setThumbTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.ACCENT, Color.parseColor("#F4F4F6")}));
+        swMode.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Ui.ACCENT2, Color.parseColor("#C7C7CC")}));
+        modes.addView(swMode);
+        LinearLayout.LayoutParams rgl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rgl.topMargin = dp(14);
+        rgl.bottomMargin = dp(10);
+        root.addView(modes, rgl);
 
-        // Yazı alanı
+        // Yazı kartı
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        Ui.card(card);
         box = new EditText(this);
         box.setGravity(Gravity.TOP | Gravity.START);
         box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -203,66 +337,111 @@ public class MainActivity extends Activity {
         box.setHorizontallyScrolling(false);
         box.setTypeface(Typeface.MONOSPACE);
         box.setTextSize(14);
+        box.setTextColor(Ui.INK);
+        box.setHintTextColor(Color.parseColor("#B0B0B5"));
+        box.setBackground(null);
+        box.setPadding(0, 0, 0, 0);
         box.setVerticalScrollBarEnabled(true);
-        root.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        // Durum
+        card.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        View div = new View(this);
+        div.setBackgroundColor(Color.parseColor("#ECECEF"));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        dl.topMargin = dp(8);
+        card.addView(div, dl);
         status = new TextView(this);
         status.setTextSize(13);
-        status.setPadding(dp(4), dp(4), dp(4), 0);
-        root.addView(status);
+        status.setPadding(0, dp(6), 0, 0);
+        card.addView(status);
         current = new TextView(this);
         current.setTypeface(Typeface.MONOSPACE);
         current.setTextSize(12);
+        current.setTextColor(Ui.INK2);
         current.setSingleLine(true);
         current.setEllipsize(android.text.TextUtils.TruncateAt.START);
-        current.setPadding(dp(4), 0, dp(4), dp(4));
-        root.addView(current);
-
+        card.addView(current);
         btnFromStart = smallBtn("", v -> { s.startLine = 1; s.save(this); refreshStartInfo(); });
         btnFromStart.setTextSize(12);
-        root.addView(btnFromStart);
+        btnFromStart.setTextColor(Ui.ACCENT);
+        card.addView(btnFromStart, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
+        root.addView(card, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Araç dock'u (Switch 2 menüsündeki yuvarlak simge sırası)
+        LinearLayout dock = new LinearLayout(this);
+        dock.setGravity(Gravity.CENTER);
+        dock.setPadding(dp(6), dp(10), dp(6), dp(8));
+        dock.setBackground(Ui.rect(Ui.CARD, dp(40)));
+        dock.setElevation(Ui.dp(this, 1.5f));
+        dock.addView(dockItem("📋", L.t("Paste", "Yapıştır"), v -> paste()), w(1));
+        dock.addView(dockItem("🗑", L.t("Clear", "Sil"), v -> box.setText("")), w(1));
+        cleanItem = dockItem("⏎", L.t("Clean", "Temizle"), v -> cleanEnters());
+        dock.addView(cleanItem, w(1));
+        dock.addView(dockItem("📂", L.t("File", "Dosya"), v -> openFile()), w(1));
+        dock.addView(dockItem("🦆", L.t("To Ducky", "Ducky'ye"), v -> toDucky()), w(1));
+        LinearLayout.LayoutParams dkl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dkl.topMargin = dp(12);
+        root.addView(dock, dkl);
 
         // Kontrol satırı
         LinearLayout ctl = new LinearLayout(this);
         ctl.setGravity(Gravity.CENTER_VERTICAL);
         btnPlay = new Button(this);
-        btnPlay.setText("▶  OYNAT");
+        btnPlay.setText(L.t("▶  PLAY", "▶  OYNAT"));
         btnPlay.setTextSize(18);
         btnPlay.setTypeface(null, Typeface.BOLD);
-        btnPlay.setTextColor(Color.WHITE);
-        btnPlay.setBackgroundTintList(ColorStateList.valueOf(accent()));
+        Ui.primary(btnPlay);
         btnPlay.setOnClickListener(v -> play());
         btnPause = new Button(this);
-        btnPause.setText("⏸");
+        btnPause.setText("❚❚");
         btnPause.setTextSize(18);
+        btnPause.setTextColor(Ui.INK);
+        Ui.circle(btnPause, Ui.CARD);
         btnPause.setOnClickListener(v -> togglePause());
         btnStop = new Button(this);
         btnStop.setText("■");
         btnStop.setTextSize(18);
+        btnStop.setTextColor(Ui.INK);
+        Ui.circle(btnStop, Ui.CARD);
         btnStop.setOnClickListener(v -> { Player p = player; if (p != null) p.stop = true; });
-        ctl.addView(btnPlay, new LinearLayout.LayoutParams(0, dp(60), 2.2f));
-        ctl.addView(btnPause, new LinearLayout.LayoutParams(0, dp(60), 1f));
-        ctl.addView(btnStop, new LinearLayout.LayoutParams(0, dp(60), 1f));
-        root.addView(ctl);
+        ctl.addView(btnPlay, new LinearLayout.LayoutParams(0, dp(56), 1f));
+        LinearLayout.LayoutParams cl1 = new LinearLayout.LayoutParams(dp(56), dp(56));
+        cl1.leftMargin = dp(12);
+        ctl.addView(btnPause, cl1);
+        LinearLayout.LayoutParams cl2 = new LinearLayout.LayoutParams(dp(56), dp(56));
+        cl2.leftMargin = dp(10);
+        ctl.addView(btnStop, cl2);
+        LinearLayout.LayoutParams ctll = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ctll.topMargin = dp(12);
+        root.addView(ctl, ctll);
+
+        // Alt ipucu çubuğu
+        TextView hint = new TextView(this);
+        hint.setText(L.t("⊕ Settings     Ⓐ Play", "⊕ Ayarlar     Ⓐ Oynat"));
+        hint.setTextSize(12);
+        hint.setTextColor(Ui.INK2);
+        hint.setGravity(Gravity.END);
+        hint.setPadding(0, dp(10), dp(4), 0);
+        hint.setOnClickListener(v -> openSettings());
+        root.addView(hint);
 
         setContentView(root);
 
         rg.setOnCheckedChangeListener((g, id) -> { if (!applyingMode) setMode(id == rbDucky.getId()); });
+        swMode.setOnCheckedChangeListener((c, on) -> { if (!applyingMode) setDeviceMode(on); });
         applyModeUi();
         updateButtons();
-        setStatus("Yaz/yapıştır ve ▶ OYNAT'a bas. Ayarlar sağ üstte ⚙.", false);
+        setStatus(L.t("Type or paste text and press ▶ PLAY. Settings: ⚙ top right.", "Yaz/yapıştır ve ▶ OYNAT'a bas. Ayarlar sağ üstte ⚙."), false);
     }
 
     private void applyModeUi() {
         applyingMode = true;
         (s.duckyMode ? rbDucky : rbText).setChecked(true);
         applyingMode = false;
+        if (swMode != null) showMode();
         box.setText(s.duckyMode ? s.duckyBuf : s.textBuf);
-        btnClean.setVisibility(s.duckyMode ? View.GONE : View.VISIBLE);
+        cleanItem.setVisibility(s.duckyMode ? View.GONE : View.VISIBLE);
         box.setHint(s.duckyMode
-                ? "Ducky Script…\nSTRING merhaba\nENTER\nDELAY 500\nGUI r\nPAD A   (Switch kumandası)"
-                : "Yazılacak metni buraya yapıştır…");
+                ? L.t("Ducky Script…\nSTRING hello\nENTER\nDELAY 500\nGUI r\nPAD A   (Switch controller)", "Ducky Script…\nSTRING merhaba\nENTER\nDELAY 500\nGUI r\nPAD A   (Switch kumandası)")
+                : L.t("Paste the text to type here…", "Yazılacak metni buraya yapıştır…"));
         refreshStartInfo();
     }
 
@@ -284,7 +463,7 @@ public class MainActivity extends Activity {
     private void refreshStartInfo() {
         if (btnFromStart == null) return;
         btnFromStart.setVisibility(s.startLine > 1 ? View.VISIBLE : View.GONE);
-        btnFromStart.setText("Kaldığı yer: " + s.startLine + ". satır" + " · ↺ baştan al");
+        btnFromStart.setText(L.t("Resume at line " + s.startLine + " · ↺ restart", "Kaldığı yer: " + s.startLine + ". satır · ↺ baştan al"));
     }
 
     private void refreshHidChip() {
@@ -295,16 +474,16 @@ public class MainActivity extends Activity {
             try { ok = Hid.get().isReady(nin); } catch (IOException e) { ok = false; }
             final boolean r = ok;
             ui.post(() -> {
-                String mode = nin ? "🎮 Switch" : (lay == 0 ? "⌨ TR-Q" : "⌨ US");
-                hidChip.setText((r ? "● " : "○ ") + mode + (r ? "" : " · kur"));
-                hidChip.setTextColor(r ? Color.rgb(46, 125, 50) : Color.rgb(198, 40, 40));
+                String kb = nin ? "" : (lay == 0 ? " · TR-Q" : " · US");
+                hidChip.setText(r ? "● " + L.t("Ready", "Hazır") + kb : "○ " + L.t("Set up", "Kur"));
+                hidChip.setTextColor(r ? Ui.OK : Ui.ERR);
             });
         }).start();
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        MenuItem it = menu.add(0, MENU_SETTINGS, 0, "Ayarlar");
+        MenuItem it = menu.add(0, MENU_SETTINGS, 0, L.t("Settings", "Ayarlar"));
         it.setIcon(android.R.drawable.ic_menu_preferences);
         it.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         return true;
@@ -313,10 +492,7 @@ public class MainActivity extends Activity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == MENU_SETTINGS) {
-            if (busy) { setStatus("Oynatma sürerken ayarlar açılamaz.", true); return true; }
-            storeBox();
-            s.save(this);
-            startActivity(new Intent(this, SettingsActivity.class));
+            openSettings();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -330,8 +506,8 @@ public class MainActivity extends Activity {
             box.setText(t);
             s.startLine = 1;
             refreshStartInfo();
-            setStatus("Yapıştırıldı (" + t.length() + " karakter).", false);
-        } else setStatus("Pano boş.", true);
+            setStatus(L.t("Pasted (" + t.length() + " characters).", "Yapıştırıldı (" + t.length() + " karakter)."), false);
+        } else setStatus(L.t("Clipboard is empty.", "Pano boş."), true);
     }
 
     private void openFile() {
@@ -340,7 +516,7 @@ public class MainActivity extends Activity {
         i.setType("*/*");
         i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/octet-stream", "application/x-lua"});
         try { startActivityForResult(i, REQ_OPEN); }
-        catch (Exception e) { setStatus("Dosya seçici açılamadı.", true); }
+        catch (Exception e) { setStatus(L.t("Could not open file picker.", "Dosya seçici açılamadı."), true); }
     }
 
     @Override
@@ -352,7 +528,7 @@ public class MainActivity extends Activity {
 
     private void cleanEnters() {
         String before = box.getText().toString();
-        if (before.trim().isEmpty()) { setStatus("Kutu boş.", true); return; }
+        if (before.trim().isEmpty()) { setStatus(L.t("Text box is empty.", "Kutu boş."), true); return; }
         int max = s.maxLen > 0 ? s.maxLen : 32;
         String after = Ducky.cleanEnters(before, max);
         box.setText(after);
@@ -361,28 +537,28 @@ public class MainActivity extends Activity {
         s.save(this);
         refreshStartInfo();
         int lb = before.split("\n", -1).length, la = after.split("\n", -1).length;
-        setStatus("⏎ Temizlendi: " + lb + " → " + la + " satır · " + Ducky.cleanJoined + " bölünmüş parça ("
-                + max + " karakter) birleştirildi · " + Ducky.cleanEmpty + " boş satır silindi. Kontrol et!", false);
+        setStatus(L.t("⏎ Cleaned: " + lb + " → " + la + " lines · " + Ducky.cleanJoined + " split pieces (" + max + " chars) joined · " + Ducky.cleanEmpty + " empty lines removed. Please check!",
+                "⏎ Temizlendi: " + lb + " → " + la + " satır · " + Ducky.cleanJoined + " bölünmüş parça (" + max + " karakter) birleştirildi · " + Ducky.cleanEmpty + " boş satır silindi. Kontrol et!"), false);
     }
 
     private void toDucky() {
-        if (s.duckyMode) { setStatus("Zaten Ducky modundasın. Metin moduna geçip metni çevirebilirsin.", true); return; }
+        if (s.duckyMode) { setStatus(L.t("You are already in Ducky mode. Switch to Text mode to convert text.", "Zaten Ducky modundasın. Metin moduna geçip metni çevirebilirsin."), true); return; }
         storeBox();
-        if (s.textBuf.trim().isEmpty()) { setStatus("Önce metin gir.", true); return; }
+        if (s.textBuf.trim().isEmpty()) { setStatus(L.t("Enter some text first.", "Önce metin gir."), true); return; }
         s.startLine = 1;
         s.duckyBuf = Ducky.fromText(s.textBuf, s);
         s.duckyMode = true;
         s.save(this);
         applyModeUi();
-        setStatus("Metin Ducky script'e çevrildi. İstersen düzenle, ▶ OYNAT ile çalıştır."
-                + (LineWrap.hardBreaks > 0 ? " ⚠ " + LineWrap.hardBreaks + " yerde zorla bölündü, kontrol et!" : ""),
+        setStatus(L.t("Text converted to Ducky Script. Edit if you like, run with ▶ PLAY.", "Metin Ducky script'e çevrildi. İstersen düzenle, ▶ OYNAT ile çalıştır.")
+                + (LineWrap.hardBreaks > 0 ? " ⚠ " + LineWrap.hardBreaks + L.t(" forced splits, please check!", " yerde zorla bölündü, kontrol et!") : ""),
                 LineWrap.hardBreaks > 0);
     }
 
     private void setStatus(String t, boolean err) {
         ui.post(() -> {
             status.setText(t);
-            status.setTextColor(err ? Color.rgb(198, 40, 40) : Color.rgb(46, 125, 50));
+            status.setTextColor(err ? Ui.ERR : Ui.OK);
         });
     }
 
@@ -392,7 +568,7 @@ public class MainActivity extends Activity {
             btnPlay.setEnabled(!busy);
             btnPause.setEnabled(busy && p != null);
             btnStop.setEnabled(busy && p != null);
-            btnPause.setText(p != null && p.paused ? "▶" : "⏸");
+            btnPause.setText(p != null && p.paused ? "▶" : "❚❚");
             box.setEnabled(!busy);
             if (busy) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -408,15 +584,15 @@ public class MainActivity extends Activity {
 
     /** HID'i kurar (arka plan iş parçacığında çağrılmalı). Başarılı mı döner. */
     private boolean doSetup() {
-        setStatus(s.nintendo ? "Klavye + Switch kumandası kuruluyor… (root izni ver)"
-                : "HID klavye kuruluyor… (root izni ver)", false);
+        setStatus(s.nintendo ? L.t("Setting up keyboard + Switch controller… (grant root)", "Klavye + Switch kumandası kuruluyor… (root izni ver)")
+                : L.t("Setting up HID keyboard… (grant root)", "HID klavye kuruluyor… (root izni ver)"), false);
         boolean ok = false;
         try {
             RootShell.Result r = Hid.get().setup(s);
             ok = Hid.get().isReady(s.nintendo);
-            setStatus(ok ? "HID hazır ✔" : "HID kurulamadı ✘\n" + r.out, !ok);
+            setStatus(ok ? L.t("HID ready ✔", "HID hazır ✔") : L.t("HID setup failed ✘\n", "HID kurulamadı ✘\n") + r.out, !ok);
         } catch (IOException e) {
-            setStatus("Kurulum hatası: " + e.getMessage(), true);
+            setStatus(L.t("Setup error: ", "Kurulum hatası: ") + e.getMessage(), true);
         }
         refreshHidChip();
         return ok;
@@ -429,15 +605,15 @@ public class MainActivity extends Activity {
         final boolean textMode = !s.duckyMode;
         String script;
         if (textMode) {
-            if (s.textBuf.isEmpty()) { setStatus("Kutu boş.", true); return; }
+            if (s.textBuf.isEmpty()) { setStatus(L.t("Text box is empty.", "Kutu boş."), true); return; }
             script = Ducky.fromText(s.textBuf, s);
         } else {
             script = s.duckyBuf;
-            if (script.trim().isEmpty()) { setStatus("Script boş.", true); return; }
+            if (script.trim().isEmpty()) { setStatus(L.t("Script is empty.", "Script boş."), true); return; }
         }
         Ducky.Program prog = Ducky.compile(script, s.keyMap(), s.nAPress);
         if (!prog.errors.isEmpty()) {
-            StringBuilder sb = new StringBuilder("Script hataları (" + prog.errors.size() + "):\n");
+            StringBuilder sb = new StringBuilder(L.t("Script errors (", "Script hataları (") + prog.errors.size() + "):\n");
             for (int i = 0; i < Math.min(5, prog.errors.size()); i++) sb.append(prog.errors.get(i)).append('\n');
             setStatus(sb.toString().trim(), true);
             return;
@@ -450,7 +626,7 @@ public class MainActivity extends Activity {
             prog = cut;
         }
         if (prog.usesPad && !s.nintendo) {
-            setStatus("Script PAD komutu içeriyor: Ayarlar ⚙ > Nintendo modunu aç.", true);
+            setStatus(L.t("Script uses PAD: enable Settings ⚙ > Nintendo mode.", "Script PAD komutu içeriyor: Ayarlar ⚙ > Nintendo modunu aç."), true);
             return;
         }
         final Ducky.Program fp = prog;
@@ -473,7 +649,7 @@ public class MainActivity extends Activity {
                         fs.save(MainActivity.this);
                         refreshStartInfo();
                         if (!ok && resume > 1)
-                            status.append("\n▶ tekrar basınca " + resume + ". satırdan" + " devam eder.");
+                            status.append(L.t("\n▶ press again to resume at line " + resume + ".", "\n▶ tekrar basınca " + resume + ". satırdan devam eder."));
                     });
                 }
             });

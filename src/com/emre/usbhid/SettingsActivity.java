@@ -31,7 +31,7 @@ public class SettingsActivity extends Activity {
     interface StrSet { void set(String v); }
 
     private Settings s;
-    private LinearLayout root;
+    private LinearLayout root, page;
     private final List<Runnable> commits = new ArrayList<>();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView hidStatus;
@@ -47,14 +47,16 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setTitle("Ayarlar");
+        setTitle(L.t("Settings", "Ayarlar"));
         if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true);
         s = Settings.load(this);
         ScrollView sv = new ScrollView(this);
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(4), dp(14), dp(24));
-        sv.addView(root);
+        sv.setBackgroundColor(Ui.BG);
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(14), dp(2), dp(14), dp(24));
+        root = page;
+        sv.addView(page);
         build();
         setContentView(sv);
     }
@@ -80,12 +82,22 @@ public class SettingsActivity extends Activity {
 
     // ---------- yardımcılar ----------
 
+    /** Her bölüm Switch 2 tarzı beyaz, yuvarlak köşeli bir kart. */
     private void header(String t) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        Ui.card(card);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(14);
+        page.addView(card, lp);
+        root = card;
         TextView h = new TextView(this);
         h.setText(t);
-        h.setTextSize(16);
-        h.setTypeface(null, Typeface.BOLD);
-        h.setPadding(0, dp(18), 0, dp(4));
+        h.setTextSize(17);
+        h.setTextColor(Ui.INK);
+        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        h.setPadding(0, 0, 0, dp(8));
         root.addView(h);
     }
 
@@ -93,7 +105,7 @@ public class SettingsActivity extends Activity {
         TextView n = new TextView(this);
         n.setText(t);
         n.setTextSize(12);
-        n.setTextColor(Color.GRAY);
+        n.setTextColor(Ui.INK2);
         n.setPadding(0, 0, 0, dp(4));
         root.addView(n);
     }
@@ -169,16 +181,18 @@ public class SettingsActivity extends Activity {
     private Button button(LinearLayout parent, String t, View.OnClickListener c) {
         Button b = new Button(this);
         b.setText(t);
-        b.setAllCaps(false);
         b.setOnClickListener(c);
-        parent.addView(b, w(1));
+        Ui.pill(b, Ui.SOFT, Ui.INK);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        lp.setMargins(dp(3), dp(4), dp(3), dp(4));
+        parent.addView(b, lp);
         return b;
     }
 
     private void setHidStatus(String t, boolean err) {
         ui.post(() -> {
             hidStatus.setText(t);
-            hidStatus.setTextColor(err ? Color.rgb(198, 40, 40) : Color.rgb(46, 125, 50));
+            hidStatus.setTextColor(err ? Ui.ERR : Ui.OK);
         });
     }
 
@@ -186,62 +200,82 @@ public class SettingsActivity extends Activity {
 
     private void build() {
         // --- Bağlantı ---
-        header("Bağlantı (USB HID)");
+        header("Language / Dil");
+        Spinner langSpin = spinner("App language / Uygulama dili:", new String[]{"English", "Türkçe"}, s.langTr ? 1 : 0);
+        langSpin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
+                boolean want = pos == 1;
+                if (want == s.langTr) return;
+                commit();
+                s.langTr = want;
+                L.tr = want;
+                commit();
+                recreate();
+            }
+            @Override public void onNothingSelected(AdapterView<?> p) {}
+        });
+
+        header(L.t("Connection (USB HID)", "Bağlantı (USB HID)"));
         hidStatus = new TextView(this);
         hidStatus.setTextSize(13);
         root.addView(hidStatus);
         LinearLayout r = row();
-        button(r, "HID Kur", v -> {
+        button(r, L.t("Set up HID", "HID Kur"), v -> {
             commit();
-            setHidStatus("Kuruluyor… (root izni ver)", false);
+            setHidStatus(L.t("Setting up… (grant root)", "Kuruluyor… (root izni ver)"), false);
             new Thread(() -> {
                 try {
                     RootShell.Result res = Hid.get().setup(s);
                     boolean ok = Hid.get().isReady(s.nintendo);
-                    setHidStatus((ok ? "Hazır ✔\n" : "Kurulamadı ✘\n") + res.out, !ok);
-                } catch (IOException e) { setHidStatus("Hata: " + e.getMessage(), true); }
+                    setHidStatus((ok ? L.t("Ready ✔\n", "Hazır ✔\n") : L.t("Setup failed ✘\n", "Kurulamadı ✘\n")) + res.out, !ok);
+                } catch (IOException e) { setHidStatus(L.t("Error: ", "Hata: ") + e.getMessage(), true); }
             }).start();
         });
-        button(r, "HID Kaldır", v -> {
-            setHidStatus("Normal USB moduna dönülüyor…", false);
+        button(r, L.t("Remove HID", "HID Kaldır"), v -> {
+            setHidStatus(L.t("Returning to normal USB mode…", "Normal USB moduna dönülüyor…"), false);
             new Thread(() -> {
                 try { setHidStatus(Hid.get().teardown().out, false); }
-                catch (IOException e) { setHidStatus("Hata: " + e.getMessage(), true); }
+                catch (IOException e) { setHidStatus(L.t("Error: ", "Hata: ") + e.getMessage(), true); }
             }).start();
         });
-        note("▶ OYNAT, HID kurulu değilse kendisi kurar. 'HID Kaldır' telefonun normal USB moduna (ADB/MTP) döner.");
+        note(L.t("▶ PLAY sets up HID automatically if needed. 'Remove HID' returns the phone to normal USB mode (ADB/MTP).", "▶ OYNAT, HID kurulu değilse kendisi kurar. 'HID Kaldır' telefonun normal USB moduna (ADB/MTP) döner."));
 
         // --- Nintendo ---
         header("🎮 Nintendo Switch");
-        cbNintendo = check("Nintendo modu (klavye + Switch kumandası)", s.nintendo, v -> s.nintendo = v);
+        cbNintendo = check(L.t("Nintendo mode (keyboard + Switch controller)", "Nintendo modu (klavye + Switch kumandası)"), s.nintendo, v -> s.nintendo = v);
         cbNintendo.setOnCheckedChangeListener((c, on) -> {
-            if (on) {
-                layoutSpin.setSelection(1);
-                if (num(maxLenField, 0) == 0) maxLenField.setText("32");
-            }
+            maxLenField.setText(on ? "32" : "0");   // Switch: 32 sınırı · PC: sınırsız
         });
-        check("★ Her satırdan sonra klavyeyi OTOMATİK aç (A = Keyboard +)", s.nAutoOpen, v -> s.nAutoOpen = v);
-        note("Akış: Klavye KAPALI, seçim Keyboard + üstünde → ▶ OYNAT. Uygulama klavyeyi açar, satırı yazar → OK (+ +) → 'Satır arası bekleme' kadar bekler → "
+        check(L.t("★ AUTO-open the keyboard after each line (A = Keyboard +)", "★ Her satırdan sonra klavyeyi OTOMATİK aç (A = Keyboard +)"), s.nAutoOpen, v -> s.nAutoOpen = v);
+        note(L.t("Flow: keyboard CLOSED, cursor on the open-keyboard button → ▶ PLAY. The app opens the keyboard, types the line → OK (+ +) → waits 'Pause between lines' → "
+                + "opens the keyboard again with A → next line. No Enter is pressed; entries are appended one after another. "
+                + "With ★ off, you open the keyboard yourself each time. After changing settings, press 'Set up HID' again.",
+                "Akış: Klavye KAPALI, seçim Keyboard + üstünde → ▶ OYNAT. Uygulama klavyeyi açar, satırı yazar → OK (+ +) → 'Satır arası bekleme' kadar bekler → "
                 + "A ile Keyboard +'ı açar → sonraki satır. Enter basılmaz, yazılar peş peşe eklenir (rehberdeki yöntem). "
-                + "★ kapalıysa her seferinde klavyeyi sen açarsın. Ayar değiştirince 'HID Kur'a tekrar bas.");
-        check("Diğer USB fonksiyonlarını (ADB/MTP) geçici kapat — Switch için önerilir", s.nIsolate, v -> s.nIsolate = v);
+                + "★ kapalıysa her seferinde klavyeyi sen açarsın. Ayar değiştirince 'HID Kur'a tekrar bas."));
+        check(L.t("Temporarily disable other USB functions (ADB/MTP) — recommended for Switch", "Diğer USB fonksiyonlarını (ADB/MTP) geçici kapat — Switch için önerilir"), s.nIsolate, v -> s.nIsolate = v);
         LinearLayout n2 = row();
-        num(n2, "Satır arası bekleme (ms)", s.nLinePause, v -> s.nLinePause = v);
-        num(n2, "Kumanda tuşu basılı (ms)", s.nAPress, v -> s.nAPress = v);
-        template("Onayla (OK)", s.tOk, Settings.DEF_OK, v -> s.tOk = v);
-        note("OTOMATİK (rehberdeki yöntem): 32'lik satırları alt alta yapıştır. Uygulama satırı yazar → OK (+ +) → "
+        num(n2, L.t("Pause between lines (ms)", "Satır arası bekleme (ms)"), s.nLinePause, v -> s.nLinePause = v);
+        num(n2, L.t("Controller button hold (ms)", "Kumanda tuşu basılı (ms)"), s.nAPress, v -> s.nAPress = v);
+        template(L.t("Confirm (OK)", "Onayla (OK)"), s.tOk, Settings.DEF_OK, v -> s.tOk = v);
+        note(L.t("AUTOMATIC: paste lines of up to 32 characters, one per line. The app types a line → OK (+ +) → "
+                + "waits → runs the 'Open keyboard' template (default: A) → next line. Everything is appended, "
+                + "no Enter. If 'Open keyboard' is empty you open the keyboard yourself. "
+                + "Fill 'Move down a line' only if you really want to go to the next editor line (usually leave EMPTY). "
+                + "To record controller buttons into a template, pick it under 'Record' and press the buttons below.",
+                "OTOMATİK (rehberdeki yöntem): 32'lik satırları alt alta yapıştır. Uygulama satırı yazar → OK (+ +) → "
                 + "bekler → 'Klavyeyi aç' kutusundakini yapar (varsayılan: A = Keyboard +) → sonraki satır. Hepsi peş peşe eklenir, "
                 + "Enter basılmaz. 'Klavyeyi aç' boşsa eski usul: klavyeyi sen açarsın. "
                 + "'Alt satıra in' sadece editörde gerçekten alt satıra geçmek istersen doldurulur (genelde BOŞ bırak). "
-                + "Kumanda tuşlarını kutuya kaydetmek için aşağıdan 'Kaydet' seç ve tuşlara bas.");
-        tDownEdit = template("Alt satıra in (genelde boş)", s.tDown, "", v -> s.tDown = v);
-        tOpenEdit = template("Klavyeyi aç (Keyboard +) — doluysa otomatik", s.tOpen, Settings.DEF_OPEN, v -> s.tOpen = v);
-        recSpin = spinner("Kumanda tuşuna basınca kaydet:", new String[]{"Kaydetme (sadece gönder)", "→ Alt satıra in", "→ Klavyeyi aç"}, 0);
+                + "Kumanda tuşlarını kutuya kaydetmek için aşağıdan 'Kaydet' seç ve tuşlara bas."));
+        tDownEdit = template(L.t("Move down a line (usually empty)", "Alt satıra in (genelde boş)"), s.tDown, "", v -> s.tDown = v);
+        tOpenEdit = template(L.t("Open keyboard (Keyboard +) — automatic if filled", "Klavyeyi aç (Keyboard +) — doluysa otomatik"), s.tOpen, Settings.DEF_OPEN, v -> s.tOpen = v);
+        recSpin = spinner(L.t("Record controller presses into:", "Kumanda tuşuna basınca kaydet:"), new String[]{L.t("Don't record (send only)", "Kaydetme (sadece gönder)"), L.t("→ Move down a line", "→ Alt satıra in"), L.t("→ Open keyboard", "→ Klavyeyi aç")}, 0);
         LinearLayout n0 = row();
         text(n0, "USB VID", s.vid, v -> s.vid = v);
         text(n0, "USB PID", s.pid, v -> s.pid = v);
         TextView pt = new TextView(this);
-        pt.setText("Kumanda testi:");
+        pt.setText(L.t("Controller test:", "Kumanda testi:"));
         pt.setTextSize(12);
         root.addView(pt);
         LinearLayout p1 = row();
@@ -261,29 +295,29 @@ public class SettingsActivity extends Activity {
         padBtn(p2, "⌂", Hid.BTN_HOME, Hid.HAT_NONE, "HOME");
 
         // --- Klavye ---
-        header("Klavye");
-        layoutSpin = spinner("Hedef cihazdaki klavye düzeni:", new String[]{"Türkçe Q", "İngilizce (US)"}, s.layout);
+        header(L.t("Keyboard", "Klavye"));
+        layoutSpin = spinner(L.t("Keyboard layout on the target device:", "Hedef cihazdaki klavye düzeni:"), new String[]{L.t("Turkish Q", "Türkçe Q"), L.t("English (US)", "İngilizce (US)")}, s.layout);
         commits.add(() -> s.layout = layoutSpin.getSelectedItemPosition());
-        check("Türkçe harfleri sadeleştir (ş→s, ı→i …)", s.ascii, v -> s.ascii = v);
+        check(L.t("Transliterate Turkish letters (ş→s, ı→i …)", "Türkçe harfleri sadeleştir (ş→s, ı→i …)"), s.ascii, v -> s.ascii = v);
 
         // --- Hız ---
-        header("Yazma hızı (her tuşta rastgele süre)");
-        profileSpin = spinner("Hazır profil:", Settings.PROFILE_NAMES, s.profile);
+        header(L.t("Typing speed (random timing per key)", "Yazma hızı (her tuşta rastgele süre)"));
+        profileSpin = spinner(L.t("Preset:", "Hazır profil:"), Settings.profileNames(), s.profile);
         lastProfile = s.profile;
         commits.add(() -> s.profile = profileSpin.getSelectedItemPosition());
         LinearLayout h1 = row();
-        EditText cMin = num(h1, "Tuş arası en az", s.charMin, v -> s.charMin = v);
-        EditText cMax = num(h1, "Tuş arası en çok", s.charMax, v -> s.charMax = v);
+        EditText cMin = num(h1, L.t("Key gap min", "Tuş arası en az"), s.charMin, v -> s.charMin = v);
+        EditText cMax = num(h1, L.t("Key gap max", "Tuş arası en çok"), s.charMax, v -> s.charMax = v);
         LinearLayout h2 = row();
-        EditText hMin = num(h2, "Basılı tutma en az", s.holdMin, v -> s.holdMin = v);
-        EditText hMax = num(h2, "Basılı tutma en çok", s.holdMax, v -> s.holdMax = v);
+        EditText hMin = num(h2, L.t("Hold min", "Basılı tutma en az"), s.holdMin, v -> s.holdMin = v);
+        EditText hMax = num(h2, L.t("Hold max", "Basılı tutma en çok"), s.holdMax, v -> s.holdMax = v);
         LinearLayout h3 = row();
-        EditText wp = num(h3, "Kelime sonu ek (ms)", s.wordPause, v -> s.wordPause = v);
-        EditText ld = num(h3, "Satır sonu bekle (ms)", s.lineDelay, v -> s.lineDelay = v);
+        EditText wp = num(h3, L.t("Word end extra (ms)", "Kelime sonu ek (ms)"), s.wordPause, v -> s.wordPause = v);
+        EditText ld = num(h3, L.t("Line end wait (ms)", "Satır sonu bekle (ms)"), s.lineDelay, v -> s.lineDelay = v);
         LinearLayout h4 = row();
-        EditText pc = num(h4, "Mola %", s.pauseChance, v -> s.pauseChance = v);
-        EditText pMin = num(h4, "Mola en az", s.pauseMin, v -> s.pauseMin = v);
-        EditText pMax = num(h4, "Mola en çok", s.pauseMax, v -> s.pauseMax = v);
+        EditText pc = num(h4, L.t("Break %", "Mola %"), s.pauseChance, v -> s.pauseChance = v);
+        EditText pMin = num(h4, L.t("Break min", "Mola en az"), s.pauseMin, v -> s.pauseMin = v);
+        EditText pMax = num(h4, L.t("Break max", "Mola en çok"), s.pauseMax, v -> s.pauseMax = v);
         timing = new EditText[]{cMin, cMax, hMin, hMax, wp, ld, pc, pMin, pMax};
         profileSpin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
@@ -294,23 +328,23 @@ public class SettingsActivity extends Activity {
             }
             @Override public void onNothingSelected(AdapterView<?> p) {}
         });
-        note("Süreler milisaniye. Karşı cihaz harf kaçırırsa önce 'basılı tutma en az'ı, sonra 'tuş arası en az'ı artır.");
+        note(L.t("Times are in milliseconds. If the target misses letters, raise 'Hold min' first, then 'Key gap min'.", "Süreler milisaniye. Karşı cihaz harf kaçırırsa önce 'basılı tutma en az'ı, sonra 'tuş arası en az'ı artır."));
 
         // --- Metin ---
-        header("Metin modu");
-        check("Her satırdan sonra Enter bas", s.enterAfterLine, v -> s.enterAfterLine = v);
-        trimBox = check("Satır başındaki boşlukları (girinti) atla", s.trim, v -> s.trim = v);
+        header(L.t("Text mode", "Metin modu"));
+        check(L.t("Press Enter after each line", "Her satırdan sonra Enter bas"), s.enterAfterLine, v -> s.enterAfterLine = v);
+        trimBox = check(L.t("Skip leading spaces (indentation)", "Satır başındaki boşlukları (girinti) atla"), s.trim, v -> s.trim = v);
         LinearLayout m1 = row();
-        maxLenField = num(m1, "Satır uzunluğu sınırı (0 = yok)", s.maxLen, v -> s.maxLen = v);
-        num(m1, "Başlangıç satırı", s.startLine, v -> s.startLine = Math.max(1, v));
-        note("Satır sınırı: uzun satırlar kelime ve \"metin\" bölünmeden, kod için güvenli yerlerden bölünür.");
+        maxLenField = num(m1, L.t("Line length limit (0 = none)", "Satır uzunluğu sınırı (0 = yok)"), s.maxLen, v -> s.maxLen = v);
+        num(m1, L.t("Start line", "Başlangıç satırı"), s.startLine, v -> s.startLine = Math.max(1, v));
+        note(L.t("Line limit: long lines are split at code-safe points, never inside a word or a \"string\".", "Satır sınırı: uzun satırlar kelime ve \"metin\" bölünmeden, kod için güvenli yerlerden bölünür."));
         LinearLayout m2 = row();
-        num(m2, "Başlamadan bekle (sn)", s.startDelay, v -> s.startDelay = v);
-        Spinner fin = spinner("Bitince otomatik bas:", Settings.FINISH_NAMES, s.finish);
+        num(m2, L.t("Countdown before start (s)", "Başlamadan bekle (sn)"), s.startDelay, v -> s.startDelay = v);
+        Spinner fin = spinner(L.t("Press when finished:", "Bitince otomatik bas:"), Settings.finishNames(), s.finish);
         commits.add(() -> s.finish = fin.getSelectedItemPosition());
 
         // --- Test ---
-        header("Tek tuş testi (klavye)");
+        header(L.t("Single key test (keyboard)", "Tek tuş testi (klavye)"));
         String[][] keys = {
                 {"Enter", "ENTER"}, {"Numpad Enter", "KP_ENTER"}, {"Ctrl+Enter", "CTRL ENTER"}, {"Shift+Enter", "SHIFT ENTER"},
                 {"Tab", "TAB"}, {"Esc", "ESC"}, {"↓", "DOWN"}, {"→", "RIGHT"},
@@ -322,7 +356,7 @@ public class SettingsActivity extends Activity {
             Button kb = button(kr, k[0], v -> sendKey(k[0], k[1]));
             kb.setTextSize(12);
         }
-        note("USB Klavye · kelexine/hid-gadget-module yöntemi (ConfigFS HID). Root gerekir.");
+        note(L.t("Switchboard · kelexine/hid-gadget-module method (ConfigFS HID). Root required.", "Switchboard · kelexine/hid-gadget-module yöntemi (ConfigFS HID). Root gerekir."));
     }
 
     private EditText tDownEdit, tOpenEdit;
@@ -344,40 +378,40 @@ public class SettingsActivity extends Activity {
         root.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         commits.add(() -> set.set(e.getText().toString()));
         LinearLayout r = row();
-        button(r, "▶ Bu adımı test et", v -> runSnippet(label, e.getText().toString()));
-        button(r, "Varsayılan", v -> e.setText(def));
+        button(r, L.t("▶ Test this step", "▶ Bu adımı test et"), v -> runSnippet(label, e.getText().toString()));
+        button(r, L.t("Default", "Varsayılan"), v -> e.setText(def));
         return e;
     }
 
     private void runSnippet(String label, String script) {
         commit();
         Ducky.Program p = Ducky.compile(script, s.keyMap(), s.nAPress);
-        if (!p.errors.isEmpty()) { setHidStatus("Hata: " + p.errors.get(0), true); return; }
-        setHidStatus("Test: " + label + " … (3 sn sonra)", false);
+        if (!p.errors.isEmpty()) { setHidStatus(L.t("Error: ", "Hata: ") + p.errors.get(0), true); return; }
+        setHidStatus("Test: " + label + L.t(" … (in 3 s)", " … (3 sn sonra)"), false);
         new Thread(() -> {
             try {
-                if (!Hid.get().isReady(s.nintendo)) { setHidStatus("HID kurulu değil: 'HID Kur'a bas.", true); return; }
+                if (!Hid.get().isReady(s.nintendo)) { setHidStatus(L.t("HID not set up: press 'Set up HID'.", "HID kurulu değil: 'HID Kur'a bas."), true); return; }
                 Thread.sleep(3000);
                 new Player(s, new Player.Listener() {
                     @Override public void status(String t, boolean err) { if (err) setHidStatus(t, true); }
                     @Override public void current(String t) {}
                     @Override public void finished(boolean ok, int tag, int line) {
-                        if (ok) setHidStatus("Test bitti: " + label, false);
+                        if (ok) setHidStatus(L.t("Test done: ", "Test bitti: ") + label, false);
                     }
                 }).run(p, 0);
-            } catch (Exception ex) { setHidStatus("Hata: " + ex.getMessage(), true); }
+            } catch (Exception ex) { setHidStatus(L.t("Error: ", "Hata: ") + ex.getMessage(), true); }
         }).start();
     }
 
     private void padBtn(LinearLayout parent, String label, int buttons, int hat, String ducky) {
         Button b = button(parent, label, v -> { record(ducky); new Thread(() -> {
             try {
-                if (!Hid.get().isReady(true)) { setHidStatus("Kumanda yok: Nintendo modunu aç, 'HID Kur'a bas.", true); return; }
+                if (!Hid.get().isReady(true)) { setHidStatus(L.t("No controller: enable Nintendo mode and press 'Set up HID'.", "Kumanda yok: Nintendo modunu aç, 'HID Kur'a bas."), true); return; }
                 Hid.get().pad(buttons, hat);
                 Thread.sleep(Math.max(30, s.nAPress));
                 Hid.get().pad(0, Hid.HAT_NONE);
-                setHidStatus("Kumanda: " + label + " gönderildi", false);
-            } catch (Exception e) { setHidStatus("Hata: " + e.getMessage(), true); }
+                setHidStatus(L.t("Controller: " + label + " sent", "Kumanda: " + label + " gönderildi"), false);
+            } catch (Exception e) { setHidStatus(L.t("Error: ", "Hata: ") + e.getMessage(), true); }
         }).start(); });
         b.setMinWidth(0);
         b.setMinimumWidth(0);
@@ -398,10 +432,10 @@ public class SettingsActivity extends Activity {
             try {
                 Ducky.Program p = Ducky.compile(ducky, KeyMap.us(), 50);
                 Ducky.Op o = p.ops.get(0);
-                if (!Hid.get().isReady(s.nintendo)) { setHidStatus("HID kurulu değil: 'HID Kur'a bas.", true); return; }
+                if (!Hid.get().isReady(s.nintendo)) { setHidStatus(L.t("HID not set up: press 'Set up HID'.", "HID kurulu değil: 'HID Kur'a bas."), true); return; }
                 Hid.get().tap(o.mod, o.key);
-                setHidStatus("Gönderildi: " + name, false);
-            } catch (Exception e) { setHidStatus("Hata: " + e.getMessage(), true); }
+                setHidStatus(L.t("Sent: ", "Gönderildi: ") + name, false);
+            } catch (Exception e) { setHidStatus(L.t("Error: ", "Hata: ") + e.getMessage(), true); }
         }).start();
     }
 }

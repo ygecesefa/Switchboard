@@ -65,15 +65,15 @@ public class RootShell {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 close();
-                throw new IOException("kesildi");
+                throw new IOException(L.t("interrupted", "kesildi"));
             }
             if (l == null) {
                 close();
-                throw new IOException("zaman aşımı (bilgisayar raporu okumuyor olabilir)");
+                throw new IOException(L.t("timeout (the host may not be reading reports)", "zaman aşımı (bilgisayar raporu okumuyor olabilir)"));
             }
             if (l.equals(EOF_LINE)) {
                 close();
-                throw new IOException("root kabuğu kapandı (root izni reddedildi mi?)\n" + sb);
+                throw new IOException(L.t("root shell closed (was root access denied?)\n", "root kabuğu kapandı (root izni reddedildi mi?)\n") + sb);
             }
             int i = l.indexOf(MARK);
             if (i >= 0) {
