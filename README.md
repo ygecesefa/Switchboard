@@ -1,116 +1,116 @@
 # ⌨️ USB Klavye
 
-**Telefonunu kabloyla taktığın her cihaz için sanal bir USB klavyeye — ve gerektiğinde Nintendo Switch kumandasına — dönüştüren Android uygulaması.**
+**An Android app that turns your phone into a virtual USB keyboard — and, when needed, a Nintendo Switch controller — for any device you plug it into.**
 
-Metni telefona yapıştır, ▶ OYNAT'a bas; karşı cihaz bunu gerçek bir USB klavyeden geliyor sanır ve metin satır satır, harf harf, insan gibi yazılır.
+Paste text on the phone and press ▶ PLAY. The target device thinks it is talking to a real USB keyboard, and the text is typed line by line, key by key, like a human would.
 
-> 🎮 **Nintendo Switch 2 odaklı geliştirildi.** Uygulamanın Nintendo modu; Switch'in ekran klavyesinin 32 karakter sınırı, `+ +` ile onaylama ve klavyeyi kumandayla yeniden açma gibi akışlar düşünülerek tasarlandı. Switch 1, PC ve diğer USB cihazlarda da çalışır.
+> 🎮 **Built with Nintendo Switch 2 in mind.** Nintendo mode is designed around the Switch on-screen keyboard: its 32-character limit, confirming with `+ +`, and reopening the keyboard with the controller. It also works with Switch 1, PCs and other USB hosts.
 
-> ⚠️ **Root gerekir.** Uygulama, telefonun USB gadget ayarlarını (ConfigFS) root ile değiştirir.
+> ⚠️ **Root required.** The app reconfigures the phone's USB gadget (ConfigFS) as root.
 
 ---
 
-## 🎯 Nerede kullanılır?
+## 🎯 Where can I use it?
 
-| Hedef cihaz | Nasıl görünür |
+| Target device | What it sees |
 | --- | --- |
-| **Nintendo Switch 2** ⭐ | USB klavye + HORI uyumlu kablolu kumanda |
-| **Nintendo Switch 1** | USB klavye + HORI uyumlu kablolu kumanda |
-| **PC** (Windows / Linux / macOS) | Standart USB klavye |
-| **Diğer cihazlar** (TV kutusu, konsol, tablet, Raspberry Pi…) | Standart USB klavye (boot klavye) |
+| **Nintendo Switch 2** ⭐ | USB keyboard + HORI-compatible wired controller |
+| **Nintendo Switch 1** | USB keyboard + HORI-compatible wired controller |
+| **PC** (Windows / Linux / macOS) | Standard USB keyboard |
+| **Other devices** (TV boxes, consoles, tablets, Raspberry Pi…) | Standard USB keyboard (boot keyboard) |
 
-Sürücü gerekmez: telefon, her işletim sisteminin tanıdığı standart bir **USB HID boot klavye** olarak görünür.
+No drivers needed: the phone shows up as a standard **USB HID boot keyboard** that every operating system understands.
 
 ---
 
-## ✨ Özellikler
+## ✨ Features
 
-### 1. Sade ana ekran
-- Büyük metin alanı, **▶ Oynat · ⏸ Duraklat · ■ Durdur** tek ekranda.
-- **Metin** ve **Ducky** modları arasında tek dokunuşla geçiş.
-- **Yapıştır · Sil · Dosya · → Ducky** hızlı düğmeleri.
-- HID durumu çipi: kurulu değilse dokun, kurulsun.
-- O an yazılan satır ve karakter canlı olarak görünür.
-- **Kaldığı yerden devam:** durdurursan uygulama kaldığı satırı hatırlar; “↺ baştan al” ile sıfırlanır.
-- Yazarken ekran açık kalır.
-- Tüm ayarlar ⚙ dişli simgesinin arkasında; ana ekran kalabalık değil.
+### 1. Clean main screen
+- Large text area with **▶ Play · ⏸ Pause · ■ Stop** on one screen.
+- One-tap switch between **Text** and **Ducky** modes.
+- Quick buttons: **Paste · Clear · File · → Ducky**.
+- HID status chip — tap it to set up the gadget.
+- Live view of the line and character being typed.
+- **Resume where you left off:** if you stop, the app remembers the line; “↺ restart” resets it.
+- Keeps the screen on while typing.
+- All settings live behind the ⚙ gear icon, so the main screen stays simple.
 
-### 2. Metin alma
-- **txt / lua dosyasını doğrudan aç** (Dosya düğmesi, “Birlikte aç” veya “Paylaş → USB Klavye”).
-- Başka uygulamalardan **metin paylaşımı** kabul eder.
-- Yükleme sonrası otomatik kontrol: **satır sayısı, toplam karakter, en uzun satır**; 32 karakteri aşan satır veya gizli/garip karakter varsa ⚠ ile ilk hatalı satırı gösterir.
-- Görünmez karakterler (BOM, sıfır genişlikli boşluk), Windows satır sonları, akıllı tırnaklar ve uzun tireler otomatik düzeltilir.
-- **⏎ Temizle:** 32'lik parçalara bölünmüş satırları birleştirir, boş satırları atar.
+### 2. Getting text in
+- **Open .txt / .lua files directly** (File button, “Open with” or “Share → USB Klavye”).
+- Accepts **shared text** from other apps.
+- Automatic check after loading: **line count, total characters, longest line**. Lines over 32 characters or hidden/unusual characters are flagged with ⚠ and the first offending line.
+- Invisible characters (BOM, zero-width space), Windows line endings, smart quotes and long dashes are cleaned up automatically.
+- **⏎ Clean:** re-joins lines that were split into 32-character pieces and drops empty lines.
 
-### 3. İnsan gibi yazma
-- Hazır hız profilleri: **Normal insan (varsayılan)**, Çok yavaş, Yavaş, Hızlı yazan, Switch (32 ms), Özel.
-- 9 ayrı ayar: tuş arası en az/en çok, basılı tutma en az/en çok, kelime sonu ek bekleme, satır sonu bekleme, rastgele mola olasılığı ve süresi.
-- Her tuş gerçek klavye gibi: önce Shift/AltGr, sonra tuş, rastgele süre basılı tut, bırak.
-- Başlamadan önce geri sayım (varsayılan 5 sn).
+### 3. Human-like typing
+- Speed presets: **Normal human (default)**, Very slow, Slow, Fast typist, Switch (32 ms), Custom.
+- 9 tunable values: min/max delay between keys, min/max key hold time, extra pause at word end, pause at line end, random break chance and duration.
+- Every keystroke behaves like a real keyboard: modifier (Shift/AltGr) first, then the key, held for a random time, then released.
+- Countdown before starting (5 s by default).
 
-### 4. Klavye düzenleri
-- **Türkçe Q** (ğ, ü, ş, ı, ö, ç, AltGr karakterleri ve ^ ~ ` ´ ¨ ölü tuşları dahil).
-- **İngilizce (US).**
-- İsteğe bağlı Türkçe harf sadeleştirme (ş→s, ı→i …).
+### 4. Keyboard layouts
+- **Turkish Q**, including ğ ü ş ı ö ç, AltGr characters and the ^ ~ ` ´ ¨ dead keys.
+- **English (US).**
+- Optional transliteration of Turkish letters (ş→s, ı→i …).
 
-### 5. Metin modu seçenekleri
-- Her satırdan sonra Enter.
-- Satır başındaki girintiyi atlama.
-- **Satır uzunluğu sınırı:** uzun satırlar kelime ve "metin" bölünmeden, kod için güvenli yerlerden bölünür.
-- Başlangıç satırı seçimi.
-- Bitince otomatik tuş: Enter, Numpad Enter, Ctrl+Enter veya Tab + Enter.
+### 5. Text mode options
+- Press Enter after each line.
+- Skip leading indentation.
+- **Line length limit:** long lines are split at code-safe points, never inside a word or a "string".
+- Choose the starting line.
+- Optional key to press when finished: Enter, Numpad Enter, Ctrl+Enter or Tab + Enter.
 
 ### 6. Ducky Script
-- `REM`, `STRING`, `STRINGLN`, `DELAY`, `DEFAULTDELAY`, `REPEAT` ve tuş kombinasyonları (`CTRL ALT DELETE`, `GUI r`, `ALTGR q` …).
-- F1–F12, ok tuşları, Tab, Esc, Backspace, Numpad Enter vb.
-- Ek **`PAD`** komutu ile kumanda tuşları: `PAD A`, `PAD PLUS`, `PAD DOWN 200` (tuş + basılı tutma süresi).
-- **Metni Ducky'ye çevir** düğmesi.
-- Hatalar satır numarasıyla gösterilir.
+- `REM`, `STRING`, `STRINGLN`, `DELAY`, `DEFAULTDELAY`, `REPEAT` and key combos (`CTRL ALT DELETE`, `GUI r`, `ALTGR q` …).
+- F1–F12, arrow keys, Tab, Esc, Backspace, Numpad Enter and more.
+- Extra **`PAD`** command for controller buttons: `PAD A`, `PAD PLUS`, `PAD DOWN 200` (button + hold time in ms).
+- **Convert text to Ducky** button.
+- Errors are reported with line numbers.
 
-### 7. 🎮 Nintendo Switch modu (Switch 2 odaklı)
-- Telefon aynı anda **klavye + HORI uyumlu kablolu kumanda** olur (VID `0x0f0d` / PID `0x0092`, değiştirilebilir).
-- Switch'in kafası karışmasın diye ADB/MTP gibi diğer USB işlevlerini geçici kapatabilir.
-- **32 karakter sınırı:** Switch ekran klavyesine sığmayan satırlar otomatik parçalara bölünür.
-- **Otomatik akış:** klavyeyi `A` ile aç → satırı yaz → `+ +` ile onayla → bekle → sonraki satır. Elle müdahale gerekmez.
-- **Satır arası bekleme** ve **kumanda tuşu basılı tutma** süreleri ayarlanabilir.
-- Onaylama, klavyeyi açma ve alt satıra inme adımları düzenlenebilir **şablonlar**; her biri tek tuşla test edilir.
-- **Öğretme modu:** ayarlardaki kumanda tuşlarına basınca hem konsola gönderilir hem de şablona kaydedilir.
-- Elle modda her adımda **bip + titreşim** ile “sıra sende” uyarısı.
-- Kumanda test düğmeleri: A B X Y + − ↑ ↓ ← → L R ⌂.
+### 7. 🎮 Nintendo Switch mode (Switch 2 focused)
+- The phone becomes a **keyboard + HORI-compatible wired controller** at the same time (VID `0x0f0d` / PID `0x0092`, configurable).
+- Can temporarily disable other USB functions (ADB/MTP) so the console isn't confused.
+- **32-character limit:** lines that don't fit the Switch on-screen keyboard are split automatically.
+- **Automatic flow:** open the keyboard with `A` → type the line → confirm with `+ +` → wait → next line. No manual input needed.
+- Adjustable **pause between lines** and **controller button hold time**.
+- The confirm, open-keyboard and move-down steps are editable **templates**, each testable with one tap.
+- **Teach mode:** tapping the controller buttons in settings sends them to the console *and* records them into a template.
+- In manual mode, a **beep + vibration** tells you when it's your turn.
+- Controller test buttons: A B X Y + − ↑ ↓ ← → L R ⌂.
 
-### 8. Bağlantı ve test
-- **HID Kur:** klavye (ve Nintendo modunda kumanda) gadget'ını kurar. ▶ OYNAT kurulu değilse bunu kendiliğinden yapar.
-- **HID Kaldır:** telefonun orijinal USB ayarlarını (ADB/MTP, VID/PID) geri yükler.
-- **Tek tuş testi:** Enter, Numpad Enter, Ctrl+Enter, Shift+Enter, Tab, Esc, oklar, Backspace, F1.
+### 8. Connection and testing
+- **Set up HID:** creates the keyboard (and, in Nintendo mode, controller) gadget. ▶ PLAY does this automatically if needed.
+- **Remove HID:** restores the phone's original USB configuration (ADB/MTP, VID/PID).
+- **Single key test:** Enter, Numpad Enter, Ctrl+Enter, Shift+Enter, Tab, Esc, arrows, Backspace, F1.
 
 ---
 
-## 📲 Kurulum
+## 📲 Installation
 
-1. [Releases](../../releases) sayfasından en son `UsbKlavye.apk` dosyasını indir ve kur.
-2. Uygulamayı aç ve root iznini ver.
-3. Telefonu hedef cihaza USB kablosuyla tak.
-4. Ayarlar ⚙ → **HID Kur** (ya da doğrudan ▶ OYNAT).
+1. Download the latest `UsbKlavye.apk` from the [Releases](../../releases) page and install it.
+2. Open the app and grant root access.
+3. Connect the phone to the target device with a USB cable.
+4. Settings ⚙ → **HID Kur** (Set up HID), or just press ▶ PLAY.
 
-**Switch 2 / Switch 1 için:** Ayarlar ⚙ → 🎮 Nintendo → **Nintendo modu**'nu aç → **HID Kur**. Switch'te yazı yazılacak yere gel, seçimi klavyeyi açan düğmenin üstünde bırak ve ▶ OYNAT'a bas.
+**For Switch 2 / Switch 1:** Settings ⚙ → 🎮 Nintendo → enable **Nintendo mode** → **HID Kur**. On the console, go to where the text should be entered, leave the cursor on the button that opens the keyboard, and press ▶ PLAY.
 
-APK debug anahtarıyla imzalıdır.
+The APK is signed with a debug key. The app's interface is currently in Turkish.
 
-## ✅ Gereksinimler
+## ✅ Requirements
 - **Root** (su).
-- Çekirdekte ConfigFS USB gadget ve HID işlevi (`CONFIG_USB_CONFIGFS_F_HID`). Çoğu modern root'lu çekirdekte bulunur.
+- Kernel support for ConfigFS USB gadget with the HID function (`CONFIG_USB_CONFIGFS_F_HID`) — present in most modern rooted kernels.
 - Android 5.0+ (API 21).
-- Telefonla hedef cihaz arasında veri taşıyan bir USB kablosu (gerekirse OTG/C-C).
+- A USB cable that carries data between the phone and the target (OTG / C-to-C if needed).
 
-## 🛠️ Derleme (Gradle'sız)
-Android SDK (build-tools 36, platform 36) ve JDK gerekir:
+## 🛠️ Building (no Gradle)
+Requires the Android SDK (build-tools 36, platform 36) and a JDK:
 ```sh
-./build.sh      # çıktı: ../UsbKlavye.apk
+./build.sh      # output: ../UsbKlavye.apk
 ```
-`build.sh` sırasıyla `aapt2` → `javac` → `d8` → `zipalign` → `apksigner` çalıştırır; `debug.keystore` yoksa oluşturur.
+`build.sh` runs `aapt2` → `javac` → `d8` → `zipalign` → `apksigner`, and creates `debug.keystore` if it doesn't exist.
 
-## 🙏 Teşekkür
-USB HID gadget yöntemi: [kelexine/hid-gadget-module](https://github.com/kelexine/hid-gadget-module).
+## 🙏 Credits
+USB HID gadget approach: [kelexine/hid-gadget-module](https://github.com/kelexine/hid-gadget-module).
 
-## ⚠️ Uyarı
-Uygulama USB gadget yapılandırmasını root ile değiştirir. Yalnızca kendi cihazlarında, sorumluluğu sana ait olarak kullan. Bir sorun olursa **HID Kaldır** telefonu normal USB moduna döndürür.
+## ⚠️ Disclaimer
+This app changes your USB gadget configuration as root. Use it only on your own devices and at your own risk. If anything goes wrong, **Remove HID** returns the phone to its normal USB mode.
