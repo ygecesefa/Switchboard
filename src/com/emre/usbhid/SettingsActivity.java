@@ -218,7 +218,6 @@ public class SettingsActivity extends Activity {
             if (on) {
                 layoutSpin.setSelection(1);
                 if (num(maxLenField, 0) == 0) maxLenField.setText("32");
-                profileSpin.setSelection(0);
             }
         });
         check("★ Her satırdan sonra klavyeyi OTOMATİK aç (A = Keyboard +)", s.nAutoOpen, v -> s.nAutoOpen = v);

@@ -11,7 +11,7 @@ Yöntem: [kelexine/hid-gadget-module](https://github.com/kelexine/hid-gadget-mod
 
 ## Özellikler
 - **Metin modu:** metni satır satır yazar; Türkçe Q ve US klavye düzeni (ölü tuşlar dahil).
-- **İnsan gibi hız:** hazır profiller (çok yavaş → hızlı) veya elle ayar; tuş arası/basılı tutma rastgele, kelime sonu ve rastgele molalar.
+- **İnsan gibi hız:** varsayılan "Normal insan" profili; hazır profiller (çok yavaş → hızlı) veya elle ayar; tuş arası/basılı tutma rastgele, kelime sonu ve rastgele molalar.
 - **Ducky Script:** `STRING`, `STRINGLN`, `DELAY`, `DEFAULTDELAY`, `REPEAT`, tuş kombinasyonları (`CTRL ALT DEL` …) ve kumanda için ek `PAD` komutu. Metni Ducky'ye çevirme.
 - **Nintendo Switch modu:** klavye + HORI uyumlu kumanda (VID `0x0f0d` / PID `0x0092`). Switch ekran klavyesinin 32 karakter sınırı için satırları parçalara böler; her girişten sonra `+ +` ile onaylar ve `A` ile klavyeyi tekrar açar (ayarlanabilir şablonlar).
 - Kaldığı satırı hatırlar, duraklat/durdur, txt dosyası açma ve paylaşım ile metin alma.
